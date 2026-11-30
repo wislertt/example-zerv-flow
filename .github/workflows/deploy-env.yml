@@ -36,7 +36,7 @@ jobs:
     lock:
         name: lock-${{ inputs.lock_key }}
         if: fromJson(inputs.deploy_labels)[format('deploy-{0}', inputs.env)]
-        uses: wislertt/zerv/.github/workflows/shared-lock.yml@677008dc5da55e6a4d0bfb0c538340aa037d98ef # v0.8.38
+        uses: wislertt/zerv/.github/workflows/shared-lock.yml@22b15cf3c1e426374174b84f4545feeef4bd402e # v0.8.47
         with:
             key: ${{ inputs.lock_key }}
             key_owner: ${{ inputs.lock_key_owner }}
@@ -56,7 +56,7 @@ jobs:
 
     unlock:
         name: unlock-${{ inputs.lock_key }}
-        uses: wislertt/zerv/.github/workflows/shared-unlock.yml@677008dc5da55e6a4d0bfb0c538340aa037d98ef # v0.8.38
+        uses: wislertt/zerv/.github/workflows/shared-unlock.yml@22b15cf3c1e426374174b84f4545feeef4bd402e # v0.8.47
         needs: [lock, deploy]
         if: always() && inputs.unlock_after_deploy == true && needs.lock.result != 'skipped'
         with:
