@@ -1,10 +1,57 @@
 version = 1
 revision = 1
 
+[managed-content.".github/renovate.json5"]
+template = "bakelib.spaces.misc:renovate.json5"
+hash = "sha256:4e745051a62f3e13cac31e7c7597ef7d96fbaacab35aace0e6a6ab460ab9c29b"
+editable.extends = ""
+editable.repo = "    extends: [\"config:recommended\"],\n"
+
+[managed-content.".github/workflows/cd.yml"]
+template = "bakelib.spaces.github_actions:cd.yml"
+hash = "sha256:c38461ced8a19e301045e44177634f17222925c2fdafede07783af2bc6d8588a"
+editable.deploy_with_env = "    deploy-all-env:\n        name: deploy-all-env\n        permissions:\n            contents: write # the zerv deploy lock is a git ref\n        needs: zerv-versioning\n        uses: ./.github/workflows/deploy-all-env.yml\n        with:\n            semver: ${{ fromJson(needs.zerv-versioning.outputs.versions).semver }}\n            pep440: ${{ fromJson(needs.zerv-versioning.outputs.versions).pep440 }}\n            docker_tag: ${{ fromJson(needs.zerv-versioning.outputs.versions).docker_tag }}\n            deploy_labels: '{\"deploy-d\": true, \"deploy-n\": true, \"deploy-p\": true}'\n            lock_key_owner: ${{ github.ref }}-${{ github.sha }}-${{ github.run_id }}\n            unlock_after_deploy: true\n"
+editable.deploy_without_env = "    deploy-no-env:\n        name: deploy-no-env\n        needs: zerv-versioning\n        uses: ./.github/workflows/deploy-no-env.yml\n        with:\n            semver: ${{ fromJson(needs.zerv-versioning.outputs.versions).semver }}\n            pep440: ${{ fromJson(needs.zerv-versioning.outputs.versions).pep440 }}\n            docker_tag: ${{ fromJson(needs.zerv-versioning.outputs.versions).docker_tag }}\n"
+editable.pin_create_version_prefix_tags_wislertt_zerv = "f4464ed1aa7bdee91bf735deadae4f233a918e44 # v0.8.54"
+editable.pin_semantic_release_wislertt_zerv = "f4464ed1aa7bdee91bf735deadae4f233a918e44 # v0.8.54"
+editable.pin_zerv_versioning_wislertt_zerv = "f4464ed1aa7bdee91bf735deadae4f233a918e44 # v0.8.54"
+
+[managed-content.".github/workflows/ci.yml"]
+template = "bakelib.spaces.github_actions:ci.yml"
+hash = "sha256:9ad8b66fa6d8bd071ab5498f6a4ad59ccca89807d927836428618da148e1f33f"
+editable.deploy_with_env = "    deploy-all-env:\n        name: deploy-all-env\n        permissions:\n            contents: write # the zerv deploy lock is a git ref\n        needs: [zerv-versioning, check-deploy-env-labels]\n        uses: ./.github/workflows/deploy-all-env.yml\n        with:\n            semver: ${{ fromJson(needs.zerv-versioning.outputs.versions).semver }}\n            pep440: ${{ fromJson(needs.zerv-versioning.outputs.versions).pep440 }}\n            docker_tag: ${{ fromJson(needs.zerv-versioning.outputs.versions).docker_tag }}\n            deploy_labels: ${{ needs.check-deploy-env-labels.outputs.labels }}\n            lock_key_owner: ${{ github.ref }}\n            unlock_after_deploy: false\n"
+editable.deploy_without_env = "    deploy-no-env:\n        name: deploy-no-env\n        needs: [zerv-versioning, check-deploy-label]\n        if: ${{ needs.check-deploy-label.outputs.has_label == 'true' }}\n        uses: ./.github/workflows/deploy-no-env.yml\n        with:\n            semver: ${{ fromJson(needs.zerv-versioning.outputs.versions).semver }}\n            pep440: ${{ fromJson(needs.zerv-versioning.outputs.versions).pep440 }}\n            docker_tag: ${{ fromJson(needs.zerv-versioning.outputs.versions).docker_tag }}\n"
+editable.pin_check_deploy_env_labels_wislertt_zerv = "f4464ed1aa7bdee91bf735deadae4f233a918e44 # v0.8.54"
+editable.pin_check_deploy_label_wislertt_zerv = "f4464ed1aa7bdee91bf735deadae4f233a918e44 # v0.8.54"
+editable.pin_check_pre_release_wislertt_zerv = "f4464ed1aa7bdee91bf735deadae4f233a918e44 # v0.8.54"
+editable.pin_tag_pre_release_wislertt_zerv = "f4464ed1aa7bdee91bf735deadae4f233a918e44 # v0.8.54"
+editable.pin_zerv_versioning_wislertt_zerv = "f4464ed1aa7bdee91bf735deadae4f233a918e44 # v0.8.54"
+
+[managed-content.".github/workflows/lint.yml"]
+template = "bakelib.spaces.github_actions:lint.yml"
+hash = "sha256:53a5b89eb474b121b4d7cf0ce3f1a9f83e9139c6b3f05abbc20dc3c81aa2b742"
+
+[managed-content.".github/workflows/security.yml"]
+template = "bakelib.spaces.github_actions:security.yml"
+hash = "sha256:6127e9fb047dc688fa67ef4b26cbf7ddebc158bc5c2b0eb29655da2a8d1b364b"
+editable.jobs = "    cargo-audit:\n        name: cargo-audit\n        runs-on: ubuntu-latest\n        timeout-minutes: 30\n        steps:\n            - name: checkout-repository\n              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n\n            - name: setup-mise\n              uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0\n\n            - name: run-cargo-audit\n              shell: bash\n              run: cargo audit\n"
+
+[managed-content.".github/workflows/semantic-pull-request.yml"]
+template = "bakelib.spaces.github_actions:semantic-pull-request.yml"
+hash = "sha256:77e096e5eb29146a6d01da24a402bfb2aa60a19a777665e7190207ffdaeef663"
+
+[managed-content.".github/workflows/test.yml"]
+template = "bakelib.spaces.github_actions:test.yml"
+hash = "sha256:4694ce02bfa295919186ce325c657e8bd186ca416792a141f18906405b55b3c8"
+
 [managed-content.".gitignore"]
 template = "bakelib.spaces.base:gitignore"
 hash = "sha256:edfeffa3893a71f637a0ae764b703807bfd251e9fd2b51e44b88c2fc65cf237a"
 editable.repo = "coverage/\n*.profraw\n"
+
+[managed-content.".releaserc.mjs"]
+template = "bakelib.spaces.github_actions:releaserc.mjs"
+hash = "sha256:de4828af972e58d6457ce582243c9624989d0b8b4f1fc789edf53ac16cfc75f8"
 
 [managed-content."oxfmt.config.ts"]
 template = "bakelib.spaces.base:oxfmt-config.ts"

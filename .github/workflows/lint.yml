@@ -1,11 +1,19 @@
-name: pre-commit
+# managed by bakefile; run `bake mc view <path>` to see what you may edit
+name: lint
 
 on:
     workflow_call:
 
+permissions:
+    contents: read
+
+defaults:
+    run:
+        shell: bash
+
 jobs:
-    pre-commit:
-        name: pre-commit
+    lint:
+        name: lint
         runs-on: ubuntu-latest
         timeout-minutes: 30
         steps:
@@ -15,36 +23,27 @@ jobs:
             - name: setup-mise
               uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
 
-            - name: setup-rust-toolchain
-              uses: dtolnay/rust-toolchain@7e38f4b43b4db5c8dd498af069a4f6196df1d067 # v1
-              with:
-                  toolchain: nightly
-                  components: rustfmt, clippy
-
             - name: cache-deps
               env:
                   CACHE_KEY_PREFIX: deps-${{ github.workflow }}-${{ github.job }}-${{ runner.os }}
-                  CACHE_KEY_DEPS: ${{ hashFiles('uv.lock', '.pre-commit-config.yaml') }}
+                  CACHE_KEY_DEPS: ${{ hashFiles('Cargo.lock') }}
               uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
               with:
                   path: |
-                      ~/.cache/pre-commit
-                      ~/.cache/ruff
-                      ~/.bun/install/cache
-                      ~/.local/share/uv
-                      ~/.cache/uv
-                      ${{ github.workspace }}/target/
-                      ${{ github.workspace }}/.venv
+                      target
+                      ~/.cargo/git/db
+                      ~/.cargo/registry/cache
+                      ~/.cargo/registry/index
                   key: ${{ env.CACHE_KEY_PREFIX }}-${{ env.CACHE_KEY_DEPS }}-${{ github.run_id }}-${{ github.run_attempt }}
                   restore-keys: |
                       ${{ env.CACHE_KEY_PREFIX }}-${{ env.CACHE_KEY_DEPS }}-${{ github.run_id }}-
                       ${{ env.CACHE_KEY_PREFIX }}-${{ env.CACHE_KEY_DEPS }}-
                       ${{ env.CACHE_KEY_PREFIX }}-
 
-            - name: setup-path
-              shell: bash
-              run: echo "${GITHUB_WORKSPACE}/.venv/bin" >> "$GITHUB_PATH"
+            - name: install-nightly-toolchain
+              run: rustup toolchain install nightly --profile minimal --component rustfmt --component clippy
 
-            - name: run-pre-commit
-              shell: bash
-              run: uv run pre-commit run --all-files
+            - name: run-lint
+              run: bake lint --all-tiers
+
+    # additional jobs

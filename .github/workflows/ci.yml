@@ -1,58 +1,63 @@
+# managed by bakefile; run `bake mc view <path>` to see what you may edit
 name: ci
 
 on:
-    # Rulesets for main branch
-    # - Require status checks to pass -> Require branches to be up to date before merging
     pull_request:
-        # Note: 'labeled'/'unlabeled' triggers create parallel workflow runs when multiple labels change.
-        # Ensure CI pipeline is idempotent and supports parallel execution or uses concurrency controls
-        # in GitHub Actions to prevent conflicts from simultaneous multi-label trigger events.
         types: [opened, synchronize, reopened]
 
 permissions:
-    contents: write # pre-release tags and zerv lock refs
+    contents: read
+
+concurrency:
+    group: ci-caller-${{ github.event.pull_request.number || github.ref }}
+    cancel-in-progress: true
 
 jobs:
     # ====================================================
-    # Versioning and Release
+    # Versioning
     # ====================================================
     check-pre-release:
         name: check-pre-release
+        permissions:
+            contents: read
+            pull-requests: read # read the pre-release label of the pull request
         uses: wislertt/zerv/.github/workflows/shared-check-pr-label-and-branch.yml@f4464ed1aa7bdee91bf735deadae4f233a918e44 # v0.8.54
         with:
             target_label: "pre-release"
             branch_prefixes: '["release/"]'
+            branch_names: '["develop"]'
 
     zerv-versioning:
         name: zerv-versioning
         needs: check-pre-release
         uses: wislertt/zerv/.github/workflows/shared-zerv-versioning.yml@f4464ed1aa7bdee91bf735deadae4f233a918e44 # v0.8.54
         with:
-            schema: ${{ (needs.check-pre-release.outputs.is_valid == 'true' && 'standard-base-prerelease-post') || '' }}
+            schema: >-
+                ${{ (needs.check-pre-release.outputs.is_valid == 'true'
+                && 'standard-base-prerelease-post')
+                || 'standard-base-prerelease-post-dev' }}
 
-    # Note: Consider softprops/action-gh-release as a step if you want both tag and release in one job
     tag-pre-release:
         name: tag-pre-release
         needs: [zerv-versioning, check-pre-release]
         if: ${{ needs.check-pre-release.outputs.is_valid == 'true' }}
+        permissions:
+            contents: write # push the pre-release tag
         uses: wislertt/zerv/.github/workflows/shared-create-tags.yml@f4464ed1aa7bdee91bf735deadae4f233a918e44 # v0.8.54
         with:
             tags: '["${{ fromJson(needs.zerv-versioning.outputs.versions).v_semver }}"]'
 
+    # additional jobs
+
     # ====================================================
-    # Test and Lint
+    # Checks
     # ====================================================
-    # The `ci-minimal` label skips the slow, lock-irrelevant legs (test matrix
-    # ~4 min on windows + pre-commit). Label is read LIVE at job time via the
-    # API — the pull_request event payload is a frozen snapshot, so a run that
-    # started before the label was added still sees it (same pattern zerv's
-    # shared-check-pr-labels-with-prefix uses).
     ci-minimal-gate:
         name: ci-minimal-gate
         runs-on: ubuntu-latest
         timeout-minutes: 30
         permissions:
-            pull-requests: read # reads the PR labels
+            pull-requests: read # read the ci-minimal label of the pull request
         outputs:
             minimal: ${{ steps.check.outputs.minimal }}
         steps:
@@ -64,8 +69,11 @@ jobs:
                   PR_NUMBER: ${{ github.event.pull_request.number }}
               shell: bash
               run: |
-                  if [ -n "$PR_NUMBER" ] && \
-                     grep -qx 'ci-minimal' <<< "$(gh pr view "$PR_NUMBER" --json labels -q '.labels[].name')"; then
+                  labels=""
+                  if [ -n "$PR_NUMBER" ]; then
+                      labels=$(gh pr view "$PR_NUMBER" --json labels -q '.labels[].name')
+                  fi
+                  if grep -qx 'ci-minimal' <<< "$labels"; then
                       echo "minimal=true" >> "$GITHUB_OUTPUT"
                   else
                       echo "minimal=false" >> "$GITHUB_OUTPUT"
@@ -74,26 +82,36 @@ jobs:
     test:
         needs: ci-minimal-gate
         if: ${{ needs.ci-minimal-gate.outputs.minimal != 'true' }}
-        uses: ./.github/workflows/test.yml
+        uses: $/.github/workflows/test.yml
+        # repository secrets; to use an environment, take this job over in the section's block and drop the ignore
+        # jactionlint ignore=secrets-outside-env
         secrets:
-            SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
             CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
+            SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
 
-    pre-commit:
+    lint:
         needs: ci-minimal-gate
         if: ${{ needs.ci-minimal-gate.outputs.minimal != 'true' }}
-        uses: ./.github/workflows/pre-commit.yml
+        uses: $/.github/workflows/lint.yml
+
+    # additional jobs
 
     # ====================================================
     # Deployment with environment
     # ====================================================
     check-deploy-env-labels:
         name: check-deploy-env-labels
+        permissions:
+            pull-requests: read # read the deploy-* labels of the pull request
         uses: wislertt/zerv/.github/workflows/shared-check-pr-labels-with-prefix.yml@f4464ed1aa7bdee91bf735deadae4f233a918e44 # v0.8.54
         with:
             prefix: "deploy-"
 
+    # additional jobs
     deploy-all-env:
+        name: deploy-all-env
+        permissions:
+            contents: write # the zerv deploy lock is a git ref
         needs: [zerv-versioning, check-deploy-env-labels]
         uses: ./.github/workflows/deploy-all-env.yml
         with:
@@ -107,15 +125,19 @@ jobs:
     # ====================================================
     # Deployment without environment
     # ====================================================
-    check-deploy-no-env-label:
-        name: check-deploy-no-env-label
+    check-deploy-label:
+        name: check-deploy-label
+        permissions:
+            pull-requests: read # read the deploy label of the pull request
         uses: wislertt/zerv/.github/workflows/shared-check-pr-label-and-branch.yml@f4464ed1aa7bdee91bf735deadae4f233a918e44 # v0.8.54
         with:
             target_label: "deploy"
 
+    # additional jobs
     deploy-no-env:
-        needs: [zerv-versioning, check-deploy-no-env-label]
-        if: ${{ needs.check-deploy-no-env-label.outputs.has_label == 'true' }}
+        name: deploy-no-env
+        needs: [zerv-versioning, check-deploy-label]
+        if: ${{ needs.check-deploy-label.outputs.has_label == 'true' }}
         uses: ./.github/workflows/deploy-no-env.yml
         with:
             semver: ${{ fromJson(needs.zerv-versioning.outputs.versions).semver }}

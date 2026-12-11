@@ -9,12 +9,138 @@
 # # bakefile = { path = "../bakefile", editable = true }
 # ///
 
+from pathlib import Path
+
 from bake import command
-from bakelib import GitHubActionsSpace, RustSpace
+from bakelib import (
+    CiStep,
+    RenovateSpace,
+    RustSpace,
+    SecurityGitHubActionsSpace,
+    ZervFlowGitHubActionsSpace,
+)
+from bakelib.spaces.github_actions import (
+    ZERV_CHECK_DEPLOY_ENV_LABELS,
+    ZERV_CHECK_DEPLOY_LABEL,
+    ZERV_FLOW,
+    ZervFlowJob,
+    ZervFlowJobs,
+)
+
+CI_MINIMAL_GATE = """\
+name: ci-minimal-gate
+runs-on: ubuntu-latest
+timeout-minutes: 30
+permissions:
+    pull-requests: read # read the ci-minimal label of the pull request
+outputs:
+    minimal: ${{ steps.check.outputs.minimal }}
+steps:
+    - name: check-ci-minimal-label
+      id: check
+      env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+      shell: bash
+      run: |
+          labels=""
+          if [ -n "$PR_NUMBER" ]; then
+              labels=$(gh pr view "$PR_NUMBER" --json labels -q '.labels[].name')
+          fi
+          if grep -qx 'ci-minimal' <<< "$labels"; then
+              echo "minimal=true" >> "$GITHUB_OUTPUT"
+          else
+              echo "minimal=false" >> "$GITHUB_OUTPUT"
+          fi
+"""
+
+# the ci-minimal label is read at job time, so a run started before it was added still sees it
+CI_MINIMAL_CONDITION = """\
+needs: ci-minimal-gate
+if: ${{ needs.ci-minimal-gate.outputs.minimal != 'true' }}
+"""
+
+CI_STEPS = {
+    # bakelib's rust lint runs cargo +nightly fmt and clippy
+    "install-nightly-toolchain": CiStep(
+        phase="after_install",
+        workflows=frozenset({"lint"}),
+        text="""\
+- name: install-nightly-toolchain
+  run: rustup toolchain install nightly --profile minimal --component rustfmt --component clippy
+""",
+    ),
+    # https://github.com/rust-lang/rustup/issues/3104
+    "verify-rust-toolchain": CiStep(
+        phase="after_install",
+        workflows=frozenset({"test"}),
+        text="""\
+- name: verify-rust-toolchain
+  run: |
+      if ! cargo --version &>/dev/null; then
+        TOOLCHAIN=$(rustup show active-toolchain | head -1 | cut -d' ' -f1)
+        rustup toolchain uninstall "$TOOLCHAIN" || true
+        rustup toolchain install "$TOOLCHAIN" --no-self-update
+      fi
+      cargo --version
+""",
+    ),
+    "upload-coverage-reports-to-codecov": CiStep(
+        phase="after_test",
+        workflows=frozenset({"test"}),
+        secrets=frozenset({"CODECOV_TOKEN"}),
+        text="""\
+- name: upload-coverage-reports-to-codecov
+  if: ${{ matrix.os == 'ubuntu-latest' }}
+  uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+  with:
+      fail_ci_if_error: true
+      token: ${{ secrets.CODECOV_TOKEN }}
+      verbose: true
+""",
+    ),
+    "sonarqube-scan": CiStep(
+        phase="after_test",
+        workflows=frozenset({"test"}),
+        secrets=frozenset({"SONAR_TOKEN"}),
+        text="""\
+- name: sonarqube-scan
+  if: ${{ matrix.os == 'ubuntu-latest' }}
+  uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
+  env:
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+""",
+    ),
+}
 
 
-class MyBakebook(GitHubActionsSpace, RustSpace):
+class MyBakebook(
+    ZervFlowGitHubActionsSpace, SecurityGitHubActionsSpace, RenovateSpace, RustSpace
+):
     bake_manage_content = True
+    zerv_flow = ZERV_FLOW
+
+    def _get_zerv_flow_jobs(self) -> ZervFlowJobs:
+        jobs = super()._get_zerv_flow_jobs()
+        checks = jobs.ci.checks
+        for name in ("test", "lint"):
+            job = checks.jobs[checks.index(name)]
+            checks.jobs[checks.index(name)] = ZervFlowJob(
+                name, CI_MINIMAL_CONDITION + job.text
+            )
+        checks.jobs.insert(0, ZervFlowJob("ci-minimal-gate", CI_MINIMAL_GATE))
+        jobs.ci.deploy_with_env.jobs.append(ZERV_CHECK_DEPLOY_ENV_LABELS)
+        jobs.ci.deploy_without_env.jobs.append(ZERV_CHECK_DEPLOY_LABEL)
+        jobs.cd.deploy_with_env.shown = True
+        jobs.cd.deploy_without_env.shown = True
+        return jobs
+
+    def _get_ci_steps(self) -> dict[str, CiStep]:
+        return {**super()._get_ci_steps(), **CI_STEPS}
+
+    def _get_action_pin_sources(self) -> list[Path]:
+        return [*super()._get_action_pin_sources(), Path("bakefile.py")]
 
     def test(self) -> None:
         env: dict[str, str] = {}
