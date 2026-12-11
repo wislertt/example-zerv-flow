@@ -1,6 +1,10 @@
-const types = ["feat", "fix", "chore", "docs", "style", "refactor", "perf", "test", "build", "ci"]
+// managed by bakefile; run `bake mc view <path>` to see what you may edit
+const types = ["feat", "fix", "chore", "docs", "style", "refactor", "perf", "test", "build", "ci", "revert"]
 
 const types_glob = `{${types.join(",")}}`
+
+// the angular preset's own pattern has no "!", so a "feat(scope)!:" header would parse with no type and release nothing
+const parserOpts = { headerPattern: /^(\w*)(?:\((.*)\))?!?: (.*)$/ }
 
 export default {
     branches: ["main"],
@@ -9,6 +13,7 @@ export default {
             "@semantic-release/commit-analyzer",
             {
                 preset: "angular",
+                parserOpts,
                 releaseRules: [
                     {
                         type: types_glob,
@@ -27,7 +32,7 @@ export default {
                 ],
             },
         ],
-        "@semantic-release/release-notes-generator",
+        ["@semantic-release/release-notes-generator", { preset: "angular", parserOpts }],
         "@semantic-release/github",
     ],
 }

@@ -1,45 +1,58 @@
+# managed by bakefile; run `bake mc view <path>` to see what you may edit
 name: test
 
 on:
     workflow_call:
         secrets:
-            SONAR_TOKEN:
-                required: true
             CODECOV_TOKEN:
-                required: true
+                required: false
+            SONAR_TOKEN:
+                required: false
 
-env:
-    CARGO_CACHE_PATHS: |
-        ~/.cargo/bin/
-        ~/.cargo/registry/index/
-        ~/.cargo/registry/cache/
-        ~/.cargo/git/db/
-        ${{ github.workspace }}/target/
+permissions:
+    contents: read
+
+defaults:
+    run:
+        shell: bash
 
 jobs:
     test:
+        name: test
         strategy:
             fail-fast: false
             matrix:
-                os: [ubuntu-latest, macos-latest, windows-latest]
+                os: [ubuntu-latest, windows-latest, macos-latest]
         runs-on: ${{ matrix.os }}
-        env:
-            PYTHON_VERSION: "3.14"
+        timeout-minutes: 30
+
         steps:
-            - name: checkout-repository
+            - name: checkout
               uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
                   fetch-depth: 0
 
-            - name: set-python-version
-              run: echo "${{ env.PYTHON_VERSION }}" > .python-version
-
             - name: setup-mise
-              uses: jdx/mise-action@2d8d4cafcbd33be2ea37d2b6f5ad595363d1f1ca # v5.1.1
+              uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+
+            - name: cache-deps
+              env:
+                  CACHE_KEY_PREFIX: deps-${{ github.workflow }}-${{ github.job }}-${{ runner.os }}
+                  CACHE_KEY_DEPS: ${{ hashFiles('Cargo.lock') }}
+              uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+              with:
+                  path: |
+                      target
+                      ~/.cargo/git/db
+                      ~/.cargo/registry/cache
+                      ~/.cargo/registry/index
+                  key: ${{ env.CACHE_KEY_PREFIX }}-${{ env.CACHE_KEY_DEPS }}-${{ github.run_id }}-${{ github.run_attempt }}
+                  restore-keys: |
+                      ${{ env.CACHE_KEY_PREFIX }}-${{ env.CACHE_KEY_DEPS }}-${{ github.run_id }}-
+                      ${{ env.CACHE_KEY_PREFIX }}-${{ env.CACHE_KEY_DEPS }}-
+                      ${{ env.CACHE_KEY_PREFIX }}-
 
             - name: verify-rust-toolchain
-              # Workaround for Windows rustup bug: https://github.com/rust-lang/rustup/issues/3104
-              shell: bash
               run: |
                   if ! cargo --version &>/dev/null; then
                     TOOLCHAIN=$(rustup show active-toolchain | head -1 | cut -d' ' -f1)
@@ -48,55 +61,11 @@ jobs:
                   fi
                   cargo --version
 
-            - name: restore-cache-cargo
-              id: restore-cache-cargo
-              env:
-                  CACHE_KEY_PREFIX: cargo-${{ github.workflow }}-${{ github.job }}-${{ runner.os }}
-              uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-              with:
-                  path: ${{ env.CARGO_CACHE_PATHS }}
-                  key: ${{ env.CACHE_KEY_PREFIX }}-${{ hashFiles('**/Cargo.lock') }}-${{ github.run_id }}-${{ github.run_attempt }}
-                  restore-keys: |
-                      ${{ env.CACHE_KEY_PREFIX }}-${{ hashFiles('**/Cargo.lock') }}-
-                      ${{ env.CACHE_KEY_PREFIX }}-
-
-            - name: cache-venv
-              env:
-                  CACHE_KEY_PREFIX: venv-${{ github.workflow }}-${{ github.job }}-${{ runner.os }}-py${{ env.PYTHON_VERSION }}
-                  CACHE_KEY_DEPS: ${{ hashFiles('uv.lock') }}
-              uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-              with:
-                  path: |
-                      ~/.local/share/uv
-                      ~/.cache/uv
-                      ${{ github.workspace }}/.venv
-                  key: ${{ env.CACHE_KEY_PREFIX }}-${{ env.CACHE_KEY_DEPS }}-${{ github.run_id }}-${{ github.run_attempt }}
-                  restore-keys: |
-                      ${{ env.CACHE_KEY_PREFIX }}-${{ env.CACHE_KEY_DEPS }}-${{ github.run_id }}-
-                      ${{ env.CACHE_KEY_PREFIX }}-${{ env.CACHE_KEY_DEPS }}-
-                      ${{ env.CACHE_KEY_PREFIX }}-
-
-            - name: setup-path
-              shell: bash
-              run: |
-                  if [ "$RUNNER_OS" == "Windows" ]; then
-                      echo "${{ github.workspace }}/.venv/Scripts" >> "$GITHUB_PATH"
-                  else
-                      echo "${{ github.workspace }}/.venv/bin" >> "$GITHUB_PATH"
-                  fi
-
             - name: run-tests
               run: bake test
 
-            - name: save-cache-cargo
-              if: always()
-              uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-              with:
-                  path: ${{ env.CARGO_CACHE_PATHS }}
-                  key: ${{ steps.restore-cache-cargo.outputs.cache-primary-key }}
-
             - name: upload-coverage-reports-to-codecov
-              if: matrix.os == 'ubuntu-latest'
+              if: ${{ matrix.os == 'ubuntu-latest' }}
               uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
               with:
                   fail_ci_if_error: true
@@ -104,7 +73,9 @@ jobs:
                   verbose: true
 
             - name: sonarqube-scan
-              if: matrix.os == 'ubuntu-latest'
-              uses: SonarSource/sonarqube-scan-action@d209202bc7d53ff1cc128f7f907dac145c9d6ae9 # v8.3.0
+              if: ${{ matrix.os == 'ubuntu-latest' }}
+              uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
               env:
                   SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+
+    # additional jobs

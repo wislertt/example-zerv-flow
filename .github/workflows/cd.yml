@@ -1,7 +1,6 @@
+# managed by bakefile; run `bake mc view <path>` to see what you may edit
 name: cd
 
-# Note: Ensure CD pipeline is idempotent to safely handle re-runs from push,
-# workflow dispatch, and tag versioning triggers
 on:
     push:
         branches:
@@ -9,29 +8,40 @@ on:
     workflow_dispatch:
 
 permissions:
-    contents: write
-    issues: write
-    pull-requests: write
+    contents: read
+
+concurrency:
+    group: cd-caller-${{ github.ref }}
+    cancel-in-progress: false
 
 jobs:
     # ====================================================
-    # Versioning and Release
+    # Versioning
     # ====================================================
     semantic-release:
         name: semantic-release
-        uses: wislertt/zerv/.github/workflows/shared-semantic-release.yml@677008dc5da55e6a4d0bfb0c538340aa037d98ef # v0.8.38
+        permissions:
+            contents: write # push the release tag and the GitHub release
+            issues: write # comment on the issues a release resolves
+            pull-requests: write # comment on the pull requests a release includes
+        uses: wislertt/zerv/.github/workflows/shared-semantic-release.yml@f4464ed1aa7bdee91bf735deadae4f233a918e44 # v0.8.54
         with:
             allowed_workflow_dispatch_branches: '["main"]'
             fail_on_invalid_workflow_dispatch_ref: true
 
     zerv-versioning:
+        name: zerv-versioning
         needs: semantic-release
-        if: needs.semantic-release.outputs.is_valid_semantic_release == 'true'
-        uses: wislertt/zerv/.github/workflows/shared-zerv-versioning.yml@677008dc5da55e6a4d0bfb0c538340aa037d98ef # v0.8.38
+        if: ${{ needs.semantic-release.outputs.is_valid_semantic_release == 'true' }}
+        uses: wislertt/zerv/.github/workflows/shared-zerv-versioning.yml@f4464ed1aa7bdee91bf735deadae4f233a918e44 # v0.8.54
 
     create-version-prefix-tags:
-        needs: zerv-versioning
-        uses: wislertt/zerv/.github/workflows/shared-create-tags.yml@677008dc5da55e6a4d0bfb0c538340aa037d98ef # v0.8.38
+        name: create-version-prefix-tags
+        needs: [semantic-release, zerv-versioning]
+        if: ${{ needs.semantic-release.outputs.new_release_published == 'true' }}
+        permissions:
+            contents: write # push the version prefix tags
+        uses: wislertt/zerv/.github/workflows/shared-create-tags.yml@f4464ed1aa7bdee91bf735deadae4f233a918e44 # v0.8.54
         with:
             tags: >-
                 [
@@ -39,22 +49,32 @@ jobs:
                   "${{ fromJson(needs.zerv-versioning.outputs.versions).v_major_minor }}"
                 ]
 
+    # additional jobs
+
     # ====================================================
-    # Test and Lint
+    # Checks
     # ====================================================
     test:
-        uses: ./.github/workflows/test.yml
+        uses: $/.github/workflows/test.yml
+        # repository secrets; to use an environment, take this job over in the section's block and drop the ignore
+        # jactionlint ignore=secrets-outside-env
         secrets:
-            SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
             CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
+            SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
 
-    pre-commit:
-        uses: ./.github/workflows/pre-commit.yml
+    lint:
+        uses: $/.github/workflows/lint.yml
+
+    # additional jobs
 
     # ====================================================
     # Deployment with environment
     # ====================================================
+    # additional jobs
     deploy-all-env:
+        name: deploy-all-env
+        permissions:
+            contents: write # the zerv deploy lock is a git ref
         needs: zerv-versioning
         uses: ./.github/workflows/deploy-all-env.yml
         with:
@@ -68,7 +88,9 @@ jobs:
     # ====================================================
     # Deployment without environment
     # ====================================================
+    # additional jobs
     deploy-no-env:
+        name: deploy-no-env
         needs: zerv-versioning
         uses: ./.github/workflows/deploy-no-env.yml
         with:
