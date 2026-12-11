@@ -35,7 +35,7 @@ on:
 jobs:
     lock:
         name: lock-${{ inputs.lock_key }}
-        if: fromJson(inputs.deploy_labels)[format('deploy-{0}', inputs.env)]
+        if: ${{ fromJson(inputs.deploy_labels)[format('deploy-{0}', inputs.env)] }}
         uses: wislertt/zerv/.github/workflows/shared-lock.yml@f4464ed1aa7bdee91bf735deadae4f233a918e44 # v0.8.54
         with:
             key: ${{ inputs.lock_key }}
@@ -46,19 +46,26 @@ jobs:
         name: deploy-${{ inputs.env }}
         needs: lock
         runs-on: ubuntu-latest
+        timeout-minutes: 30
         steps:
             - name: dummy-deploy-with-environment
+              shell: bash
               run: |
-                  echo "Deploying to environment: ${{ inputs.env }}"
-                  echo "Semver: ${{ inputs.semver }}"
-                  echo "PEP440: ${{ inputs.pep440 }}"
-                  echo "Docker Tag: ${{ inputs.docker_tag }}"
+                  echo "Deploying to environment: ${INPUTS_ENV}"
+                  echo "Semver: ${INPUTS_SEMVER}"
+                  echo "PEP440: ${INPUTS_PEP440}"
+                  echo "Docker Tag: ${INPUTS_DOCKER_TAG}"
+              env:
+                  INPUTS_ENV: ${{ inputs.env }}
+                  INPUTS_SEMVER: ${{ inputs.semver }}
+                  INPUTS_PEP440: ${{ inputs.pep440 }}
+                  INPUTS_DOCKER_TAG: ${{ inputs.docker_tag }}
 
     unlock:
         name: unlock-${{ inputs.lock_key }}
         uses: wislertt/zerv/.github/workflows/shared-unlock.yml@f4464ed1aa7bdee91bf735deadae4f233a918e44 # v0.8.54
         needs: [lock, deploy]
-        if: always() && inputs.unlock_after_deploy == true && needs.lock.result != 'skipped'
+        if: ${{ always() && inputs.unlock_after_deploy == true && needs.lock.result != 'skipped' }}
         with:
             key: ${{ inputs.lock_key }}
             key_owner: ${{ inputs.lock_key_owner }}

@@ -9,9 +9,9 @@ on:
     workflow_dispatch:
 
 permissions:
-    contents: write
-    issues: write
-    pull-requests: write
+    contents: write # semantic-release pushes tags and creates releases
+    issues: write # semantic-release comments on released issues
+    pull-requests: write # semantic-release comments on released PRs
 
 jobs:
     # ====================================================
@@ -26,7 +26,7 @@ jobs:
 
     zerv-versioning:
         needs: semantic-release
-        if: needs.semantic-release.outputs.is_valid_semantic_release == 'true'
+        if: ${{ needs.semantic-release.outputs.is_valid_semantic_release == 'true' }}
         uses: wislertt/zerv/.github/workflows/shared-zerv-versioning.yml@f4464ed1aa7bdee91bf735deadae4f233a918e44 # v0.8.54
 
     create-version-prefix-tags:

@@ -26,7 +26,7 @@ on:
                 type: boolean
 
 permissions:
-    contents: write
+    contents: write # zerv lock refs
 
 jobs:
     deploy:

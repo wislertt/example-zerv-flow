@@ -5,7 +5,7 @@ on:
         types: [closed, unlabeled]
 
 permissions:
-    contents: write
+    contents: write # deletes zerv lock refs
 
 jobs:
     shared-pr-unlock:

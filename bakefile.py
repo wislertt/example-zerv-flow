@@ -10,10 +10,10 @@
 # ///
 
 from bake import command
-from bakelib import GitHubActionsTools, RustSpace
+from bakelib import GitHubActionsSpace, RustSpace
 
 
-class MyBakebook(GitHubActionsTools, RustSpace):
+class MyBakebook(GitHubActionsSpace, RustSpace):
     def test(self) -> None:
         env: dict[str, str] = {}
         env["RUST_LOG"] = "cargo_tarpaulin=off"

@@ -18,11 +18,13 @@ env:
 
 jobs:
     test:
+        name: test
         strategy:
             fail-fast: false
             matrix:
                 os: [ubuntu-latest, macos-latest, windows-latest]
         runs-on: ${{ matrix.os }}
+        timeout-minutes: 30
         env:
             PYTHON_VERSION: "3.14"
         steps:
@@ -32,10 +34,11 @@ jobs:
                   fetch-depth: 0
 
             - name: set-python-version
-              run: echo "${{ env.PYTHON_VERSION }}" > .python-version
+              shell: bash
+              run: echo "$PYTHON_VERSION" > .python-version
 
             - name: setup-mise
-              uses: jdx/mise-action@2d8d4cafcbd33be2ea37d2b6f5ad595363d1f1ca # v5.1.1
+              uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
 
             - name: verify-rust-toolchain
               # Workaround for Windows rustup bug: https://github.com/rust-lang/rustup/issues/3104
@@ -80,23 +83,24 @@ jobs:
               shell: bash
               run: |
                   if [ "$RUNNER_OS" == "Windows" ]; then
-                      echo "${{ github.workspace }}/.venv/Scripts" >> "$GITHUB_PATH"
+                      echo "${GITHUB_WORKSPACE}/.venv/Scripts" >> "$GITHUB_PATH"
                   else
-                      echo "${{ github.workspace }}/.venv/bin" >> "$GITHUB_PATH"
+                      echo "${GITHUB_WORKSPACE}/.venv/bin" >> "$GITHUB_PATH"
                   fi
 
             - name: run-tests
+              shell: bash
               run: bake test
 
             - name: save-cache-cargo
-              if: always()
+              if: ${{ always() }}
               uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
               with:
                   path: ${{ env.CARGO_CACHE_PATHS }}
                   key: ${{ steps.restore-cache-cargo.outputs.cache-primary-key }}
 
             - name: upload-coverage-reports-to-codecov
-              if: matrix.os == 'ubuntu-latest'
+              if: ${{ matrix.os == 'ubuntu-latest' }}
               uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
               with:
                   fail_ci_if_error: true
@@ -104,7 +108,7 @@ jobs:
                   verbose: true
 
             - name: sonarqube-scan
-              if: matrix.os == 'ubuntu-latest'
-              uses: SonarSource/sonarqube-scan-action@d209202bc7d53ff1cc128f7f907dac145c9d6ae9 # v8.3.0
+              if: ${{ matrix.os == 'ubuntu-latest' }}
+              uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
               env:
                   SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}

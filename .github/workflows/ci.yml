@@ -10,7 +10,7 @@ on:
         types: [opened, synchronize, reopened]
 
 permissions:
-    contents: write
+    contents: write # pre-release tags and zerv lock refs
 
 jobs:
     # ====================================================
@@ -34,7 +34,7 @@ jobs:
     tag-pre-release:
         name: tag-pre-release
         needs: [zerv-versioning, check-pre-release]
-        if: needs.check-pre-release.outputs.is_valid == 'true'
+        if: ${{ needs.check-pre-release.outputs.is_valid == 'true' }}
         uses: wislertt/zerv/.github/workflows/shared-create-tags.yml@f4464ed1aa7bdee91bf735deadae4f233a918e44 # v0.8.54
         with:
             tags: '["${{ fromJson(needs.zerv-versioning.outputs.versions).v_semver }}"]'
@@ -50,8 +50,9 @@ jobs:
     ci-minimal-gate:
         name: ci-minimal-gate
         runs-on: ubuntu-latest
+        timeout-minutes: 30
         permissions:
-            pull-requests: read
+            pull-requests: read # reads the PR labels
         outputs:
             minimal: ${{ steps.check.outputs.minimal }}
         steps:
@@ -61,9 +62,10 @@ jobs:
                   GH_TOKEN: ${{ github.token }}
                   GH_REPO: ${{ github.repository }}
                   PR_NUMBER: ${{ github.event.pull_request.number }}
+              shell: bash
               run: |
                   if [ -n "$PR_NUMBER" ] && \
-                     gh pr view "$PR_NUMBER" --json labels -q '.labels[].name' | grep -qx 'ci-minimal'; then
+                     grep -qx 'ci-minimal' <<< "$(gh pr view "$PR_NUMBER" --json labels -q '.labels[].name')"; then
                       echo "minimal=true" >> "$GITHUB_OUTPUT"
                   else
                       echo "minimal=false" >> "$GITHUB_OUTPUT"
@@ -71,7 +73,7 @@ jobs:
 
     test:
         needs: ci-minimal-gate
-        if: needs.ci-minimal-gate.outputs.minimal != 'true'
+        if: ${{ needs.ci-minimal-gate.outputs.minimal != 'true' }}
         uses: ./.github/workflows/test.yml
         secrets:
             SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
@@ -79,7 +81,7 @@ jobs:
 
     pre-commit:
         needs: ci-minimal-gate
-        if: needs.ci-minimal-gate.outputs.minimal != 'true'
+        if: ${{ needs.ci-minimal-gate.outputs.minimal != 'true' }}
         uses: ./.github/workflows/pre-commit.yml
 
     # ====================================================
@@ -113,7 +115,7 @@ jobs:
 
     deploy-no-env:
         needs: [zerv-versioning, check-deploy-no-env-label]
-        if: needs.check-deploy-no-env-label.outputs.has_label == 'true'
+        if: ${{ needs.check-deploy-no-env-label.outputs.has_label == 'true' }}
         uses: ./.github/workflows/deploy-no-env.yml
         with:
             semver: ${{ fromJson(needs.zerv-versioning.outputs.versions).semver }}
