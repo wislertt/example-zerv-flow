@@ -1,0 +1,12 @@
+version = 1
+revision = 1
+
+[managed-content.".gitignore"]
+template = "bakelib.spaces.base:gitignore"
+hash = "sha256:edfeffa3893a71f637a0ae764b703807bfd251e9fd2b51e44b88c2fc65cf237a"
+editable.repo = "coverage/\n*.profraw\n"
+
+[managed-content."oxfmt.config.ts"]
+template = "bakelib.spaces.base:oxfmt-config.ts"
+hash = "sha256:4a204c94d178f786e297ef52289d6a6c5d3660737938a5c762c786f4382639be"
+editable.repo = "    sortPackageJson: false,\n    ignorePatterns: [],\n"

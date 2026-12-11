@@ -1,3 +1,4 @@
+// managed by bakefile; run `bake mc view <path>` to see what you may edit
 export default {
     semi: false,
     tabWidth: 4,

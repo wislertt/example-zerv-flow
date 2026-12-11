@@ -14,6 +14,8 @@ from bakelib import GitHubActionsSpace, RustSpace
 
 
 class MyBakebook(GitHubActionsSpace, RustSpace):
+    bake_manage_content = True
+
     def test(self) -> None:
         env: dict[str, str] = {}
         env["RUST_LOG"] = "cargo_tarpaulin=off"
