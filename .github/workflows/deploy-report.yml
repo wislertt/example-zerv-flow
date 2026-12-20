@@ -19,6 +19,7 @@ defaults:
 jobs:
     deploy-report:
         name: deploy-report
+        if: ${{ github.ref == 'refs/heads/main' }}
         permissions:
             contents: write # delete old events from the storage branch
         runs-on: ubuntu-26.04

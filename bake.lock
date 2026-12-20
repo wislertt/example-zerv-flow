@@ -29,7 +29,7 @@ editable.pin_zerv_versioning_wislertt_zerv = "0b418ccb61ce9fdf61e6f7fb27fd918b89
 
 [managed-content.".github/workflows/deploy-report.yml"]
 template = "bakelib.spaces.github_actions:deploy-report.yml"
-hash = "sha256:13280fc32d51e4e1d1b1b244ca963612f79acad2b27c01a7d46d482ce664b239"
+hash = "sha256:a0e627b990dcbe5e6a90790a16493168a739914fa7f355bf53a1d3e8c8d0428b"
 
 [managed-content.".github/workflows/lint.yml"]
 template = "bakelib.spaces.github_actions:lint.yml"

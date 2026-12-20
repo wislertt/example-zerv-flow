@@ -18,6 +18,7 @@ from bakelib import (
     CiStep,
     DeployEventsSpace,
     EnvBakebook,
+    ManagedFile,
     RenovateSpace,
     RustSpace,
     SecurityGitHubActionsSpace,
@@ -122,6 +123,19 @@ CI_STEPS = {
 }
 
 
+DEPLOY_REPORT = ".github/workflows/deploy-report.yml"
+DEPLOY_REPORT_JOB = """\
+        name: deploy-report
+        permissions:
+"""
+# the job holds a write token, so a manual run from another branch must not run that branch's code
+DEPLOY_REPORT_GUARDED_JOB = """\
+        name: deploy-report
+        if: ${{ github.ref == 'refs/heads/main' }}
+        permissions:
+"""
+
+
 # "default" is deploy-no-env's target; d, n and p are deploy-all-env's, picked by the ENV variable
 DEPLOY_ENVS = ("default", "d", "n", "p")
 
@@ -157,6 +171,19 @@ class MyBakebook(
         jobs.cd.deploy_with_env.shown = True
         jobs.cd.deploy_without_env.shown = True
         return jobs
+
+    def _get_managed_files(self) -> dict[str, ManagedFile]:
+        files = super()._get_managed_files()
+        report = files[DEPLOY_REPORT]
+        template = report.read_template()
+        if template.count(DEPLOY_REPORT_JOB) != 1:
+            raise ValueError(f"{DEPLOY_REPORT}: the deploy-report job header moved")
+        files[DEPLOY_REPORT] = ManagedFile.from_text(
+            template.replace(DEPLOY_REPORT_JOB, DEPLOY_REPORT_GUARDED_JOB),
+            package=report.package,
+            name=report.name,
+        )
+        return files
 
     def _get_ci_steps(self) -> dict[str, CiStep]:
         return {**super()._get_ci_steps(), **CI_STEPS}
