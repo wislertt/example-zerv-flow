@@ -1,7 +1,7 @@
 # /// script
 # requires-python = ">=3.14"
 # dependencies = [
-#     "bakefile[lib]>=0.0.26",
+#     "bakefile[lib]==0.0.131b2.post17",
 # ]
 #
 # # Debug with local bakefile in editable mode
@@ -17,6 +17,8 @@ from bakelib import (
     RenovateSpace,
     RustSpace,
     SecurityGitHubActionsSpace,
+    TestStep,
+    TestSteps,
     ZervFlowGitHubActionsSpace,
 )
 from bakelib.spaces.github_actions import (
@@ -64,7 +66,7 @@ if: ${{ needs.ci-minimal-gate.outputs.minimal != 'true' }}
 CI_STEPS = {
     # bakelib's rust lint runs cargo +nightly fmt and clippy
     "install-nightly-toolchain": CiStep(
-        phase="after_install",
+        hook="after_install",
         workflows=frozenset({"lint"}),
         text="""\
 - name: install-nightly-toolchain
@@ -73,7 +75,7 @@ CI_STEPS = {
     ),
     # https://github.com/rust-lang/rustup/issues/3104
     "verify-rust-toolchain": CiStep(
-        phase="after_install",
+        hook="after_install",
         workflows=frozenset({"test"}),
         text="""\
 - name: verify-rust-toolchain
@@ -87,7 +89,7 @@ CI_STEPS = {
 """,
     ),
     "upload-coverage-reports-to-codecov": CiStep(
-        phase="after_test",
+        hook="after_test",
         workflows=frozenset({"test"}),
         secrets=frozenset({"CODECOV_TOKEN"}),
         text="""\
@@ -101,7 +103,7 @@ CI_STEPS = {
 """,
     ),
     "sonarqube-scan": CiStep(
-        phase="after_test",
+        hook="after_test",
         workflows=frozenset({"test"}),
         secrets=frozenset({"SONAR_TOKEN"}),
         text="""\
@@ -116,7 +118,10 @@ CI_STEPS = {
 
 
 class MyBakebook(
-    ZervFlowGitHubActionsSpace, SecurityGitHubActionsSpace, RenovateSpace, RustSpace
+    ZervFlowGitHubActionsSpace,
+    SecurityGitHubActionsSpace,
+    RenovateSpace,
+    RustSpace,
 ):
     bake_manage_content = True
     zerv_flow = ZERV_FLOW
@@ -142,14 +147,25 @@ class MyBakebook(
     def _get_action_pin_sources(self) -> list[Path]:
         return [*super()._get_action_pin_sources(), Path("bakefile.py")]
 
-    def test(self) -> None:
-        env: dict[str, str] = {}
-        env["RUST_LOG"] = "cargo_tarpaulin=off"
+    def _get_test_steps(self, **options: object) -> TestSteps:
+        return (
+            super()
+            ._get_test_steps(**options)
+            .add(
+                {
+                    "cargo-tarpaulin": TestStep(
+                        self._cargo_tarpaulin, at="test", fold=False
+                    )
+                }
+            )
+        )
+
+    def _cargo_tarpaulin(self) -> None:
         self.ctx.run(
             "cargo tarpaulin --out Xml --out Html --out Lcov "
             "--output-dir coverage --exclude-files 'src/main.rs' "
             "-- --quiet",
-            env=env,
+            env={"RUST_LOG": "cargo_tarpaulin=off"},
         )
 
     @command()
