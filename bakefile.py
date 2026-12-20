@@ -37,7 +37,7 @@ from bakelib.spaces.github_actions import (
 
 CI_MINIMAL_GATE = """\
 name: ci-minimal-gate
-runs-on: ubuntu-latest
+runs-on: ubuntu-26.04
 timeout-minutes: 30
 permissions:
     pull-requests: read # read the ci-minimal label of the pull request
