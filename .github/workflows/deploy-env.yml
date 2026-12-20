@@ -95,6 +95,7 @@ jobs:
                   name: deploy-event-${{ inputs.env }}-${{ github.run_attempt }}
                   path: deploy-events/
                   if-no-files-found: ignore
+                  retention-days: 7 # record-deploy-events reads it when the run completes
 
     unlock:
         name: unlock-${{ inputs.lock_key }}

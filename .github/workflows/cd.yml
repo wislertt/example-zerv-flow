@@ -6,6 +6,12 @@ on:
         branches:
             - main
     workflow_dispatch:
+        inputs:
+            version:
+                description: "Testing rollback metrics only, not a real rollback: redeploys main's current code under this release label, as X.Y.Z with tag vX.Y.Z on origin; empty deploys main as usual"
+                type: string
+                required: false
+                default: ""
 
 permissions:
     contents: read
@@ -50,6 +56,29 @@ jobs:
                 ]
 
     # additional jobs
+    validate-version-input:
+        name: validate-version-input
+        runs-on: ubuntu-26.04
+        timeout-minutes: 5
+        steps:
+            - name: checkout
+              if: ${{ inputs.version != '' }}
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+            - name: check-version-input
+              if: ${{ inputs.version != '' }}
+              env:
+                  V: ${{ inputs.version }}
+              shell: bash
+              run: |
+                  if [[ ! "$V" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+                      echo "::error::version must be X.Y.Z, got: $V"
+                      exit 1
+                  fi
+                  if ! git ls-remote --exit-code --tags origin "refs/tags/v$V" >/dev/null; then
+                      echo "::error::tag v$V does not exist on origin"
+                      exit 1
+                  fi
 
     # ====================================================
     # Checks
@@ -73,12 +102,12 @@ jobs:
         name: deploy-all-env
         permissions:
             contents: write # the zerv deploy lock is a git ref
-        needs: zerv-versioning
+        needs: [zerv-versioning, validate-version-input]
         uses: ./.github/workflows/deploy-all-env.yml
         with:
-            semver: ${{ fromJson(needs.zerv-versioning.outputs.versions).semver }}
-            pep440: ${{ fromJson(needs.zerv-versioning.outputs.versions).pep440 }}
-            docker_tag: ${{ fromJson(needs.zerv-versioning.outputs.versions).docker_tag }}
+            semver: ${{ inputs.version || fromJson(needs.zerv-versioning.outputs.versions).semver }}
+            pep440: ${{ inputs.version || fromJson(needs.zerv-versioning.outputs.versions).pep440 }}
+            docker_tag: ${{ inputs.version || fromJson(needs.zerv-versioning.outputs.versions).docker_tag }}
             deploy_labels: '{"deploy-d": true, "deploy-n": true, "deploy-p": true}'
             lock_key_owner: ${{ github.ref }}-${{ github.sha }}-${{ github.run_id }}
             unlock_after_deploy: true
@@ -89,9 +118,9 @@ jobs:
     # additional jobs
     deploy-no-env:
         name: deploy-no-env
-        needs: zerv-versioning
+        needs: [zerv-versioning, validate-version-input]
         uses: ./.github/workflows/deploy-no-env.yml
         with:
-            semver: ${{ fromJson(needs.zerv-versioning.outputs.versions).semver }}
-            pep440: ${{ fromJson(needs.zerv-versioning.outputs.versions).pep440 }}
-            docker_tag: ${{ fromJson(needs.zerv-versioning.outputs.versions).docker_tag }}
+            semver: ${{ inputs.version || fromJson(needs.zerv-versioning.outputs.versions).semver }}
+            pep440: ${{ inputs.version || fromJson(needs.zerv-versioning.outputs.versions).pep440 }}
+            docker_tag: ${{ inputs.version || fromJson(needs.zerv-versioning.outputs.versions).docker_tag }}
