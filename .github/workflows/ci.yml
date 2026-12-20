@@ -154,8 +154,18 @@ jobs:
     # takes over the flow's record-event: the deploy jobs above are written by hand
     record-event:
         name: record-event
-        needs: [deploy-all-env, deploy-no-env]
-        if: ${{ !cancelled() && github.event_name != 'workflow_dispatch' && (contains(needs.*.result, 'success') || contains(needs.*.result, 'failure')) }}
+        needs: [check-deploy-env-labels, deploy-all-env, deploy-no-env]
+        # deploy-all-env succeeds even when every env skips, so its deploy-d/n/p labels say whether one ran
+        if: >-
+            ${{ !cancelled() && github.event_name != 'workflow_dispatch'
+            && (github.event_name != 'pull_request'
+            || (github.event.pull_request.head.repo.full_name == github.repository
+            && github.event.pull_request.user.type != 'Bot' && !endsWith(github.actor, '[bot]')))
+            && (contains(fromJson('["success", "failure"]'), needs.deploy-no-env.result)
+            || (contains(fromJson('["success", "failure"]'), needs.deploy-all-env.result)
+            && (contains(needs.check-deploy-env-labels.outputs.labels, '"deploy-d"')
+            || contains(needs.check-deploy-env-labels.outputs.labels, '"deploy-n"')
+            || contains(needs.check-deploy-env-labels.outputs.labels, '"deploy-p"')))) }}
         runs-on: ubuntu-26.04
         timeout-minutes: 10
         permissions:
