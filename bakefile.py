@@ -1,7 +1,7 @@
 # /// script
 # requires-python = ">=3.14"
 # dependencies = [
-#     "bakefile[lib]==0.0.131b2.post19",
+#     "bakefile[lib]==0.0.131b2.post22",
 # ]
 #
 # # Debug with local bakefile in editable mode
@@ -179,7 +179,8 @@ class MyBakebook(
     def _get_production_envs(self) -> set[str]:
         return {*super()._get_production_envs(), "p"}
 
-    # the demo deploys nothing: each step prints what a real deploy would do
+    # the demo deploys nothing: each step prints what a real deploy would do;
+    # highlight=False, or rich colours 0.1.25 as the number 0.1 and the number 25
     def _get_deploy_steps(
         self, *, version: str | None = None, **options: object
     ) -> Steps[Step]:
@@ -187,7 +188,9 @@ class MyBakebook(
         return steps.add(
             {
                 "dummy-deploy": Step(
-                    lambda: console.echo(f"Deploying {version} to env {self.env}"),
+                    lambda: console.echo(
+                        f"Deploying {version} to env {self.env}", highlight=False
+                    ),
                     help="Print the env and version a real deploy would ship",
                 )
             }
@@ -198,7 +201,9 @@ class MyBakebook(
         return steps.add(
             {
                 "dummy-health-check": Step(
-                    lambda: console.echo(f"Env {self.env} serves {version}"),
+                    lambda: console.echo(
+                        f"Env {self.env} serves {version}", highlight=False
+                    ),
                     help="Print the health check a real deploy would run",
                 )
             }

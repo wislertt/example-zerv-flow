@@ -9,12 +9,14 @@ editable.repo = "    extends: [\"config:recommended\"],\n"
 
 [managed-content.".github/workflows/cd.yml"]
 template = "bakelib.spaces.github_actions:cd.yml"
-hash = "sha256:a23c41b2c6822f5a7a2b788610f921f5c3dfda61511a82ed685408ccc3e7ac12"
-editable.deploy_with_env = "    deploy-all-env:\n        name: deploy-all-env\n        permissions:\n            contents: write # the zerv deploy lock is a git ref\n        needs: zerv-versioning\n        uses: ./.github/workflows/deploy-all-env.yml\n        with:\n            semver: ${{ fromJson(needs.zerv-versioning.outputs.versions).semver }}\n            pep440: ${{ fromJson(needs.zerv-versioning.outputs.versions).pep440 }}\n            docker_tag: ${{ fromJson(needs.zerv-versioning.outputs.versions).docker_tag }}\n            deploy_labels: '{\"deploy-d\": true, \"deploy-n\": true, \"deploy-p\": true}'\n            lock_key_owner: ${{ github.ref }}-${{ github.sha }}-${{ github.run_id }}\n            unlock_after_deploy: true\n"
-editable.deploy_without_env = "    deploy-no-env:\n        name: deploy-no-env\n        needs: zerv-versioning\n        uses: ./.github/workflows/deploy-no-env.yml\n        with:\n            semver: ${{ fromJson(needs.zerv-versioning.outputs.versions).semver }}\n            pep440: ${{ fromJson(needs.zerv-versioning.outputs.versions).pep440 }}\n            docker_tag: ${{ fromJson(needs.zerv-versioning.outputs.versions).docker_tag }}\n"
+hash = "sha256:5af6f64afcdfa87b536be8740112406e7b8d8acf0fc7e7fb847474cd4d080922"
+editable.deploy_with_env = "    deploy-all-env:\n        name: deploy-all-env\n        permissions:\n            contents: write # the zerv deploy lock is a git ref\n        needs: [zerv-versioning, validate-version-input]\n        uses: ./.github/workflows/deploy-all-env.yml\n        with:\n            semver: ${{ inputs.version || fromJson(needs.zerv-versioning.outputs.versions).semver }}\n            pep440: ${{ inputs.version || fromJson(needs.zerv-versioning.outputs.versions).pep440 }}\n            docker_tag: ${{ inputs.version || fromJson(needs.zerv-versioning.outputs.versions).docker_tag }}\n            deploy_labels: '{\"deploy-d\": true, \"deploy-n\": true, \"deploy-p\": true}'\n            lock_key_owner: ${{ github.ref }}-${{ github.sha }}-${{ github.run_id }}\n            unlock_after_deploy: true\n"
+editable.deploy_without_env = "    deploy-no-env:\n        name: deploy-no-env\n        needs: [zerv-versioning, validate-version-input]\n        uses: ./.github/workflows/deploy-no-env.yml\n        with:\n            semver: ${{ inputs.version || fromJson(needs.zerv-versioning.outputs.versions).semver }}\n            pep440: ${{ inputs.version || fromJson(needs.zerv-versioning.outputs.versions).pep440 }}\n            docker_tag: ${{ inputs.version || fromJson(needs.zerv-versioning.outputs.versions).docker_tag }}\n"
 editable.pin_create_version_prefix_tags_wislertt_zerv = "0b418ccb61ce9fdf61e6f7fb27fd918b895fff14 # v1.0.0"
 editable.pin_semantic_release_wislertt_zerv = "0b418ccb61ce9fdf61e6f7fb27fd918b895fff14 # v1.0.0"
 editable.pin_zerv_versioning_wislertt_zerv = "0b418ccb61ce9fdf61e6f7fb27fd918b895fff14 # v1.0.0"
+editable.versioning = "    validate-version-input:\n        name: validate-version-input\n        runs-on: ubuntu-26.04\n        timeout-minutes: 5\n        steps:\n            - name: checkout\n              if: ${{ inputs.version != '' }}\n              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n\n            - name: check-version-input\n              if: ${{ inputs.version != '' }}\n              env:\n                  V: ${{ inputs.version }}\n              shell: bash\n              run: |\n                  if [[ ! \"$V\" =~ ^[0-9]+\\.[0-9]+\\.[0-9]+$ ]]; then\n                      echo \"::error::version must be X.Y.Z, got: $V\"\n                      exit 1\n                  fi\n                  if ! git ls-remote --exit-code --tags origin \"refs/tags/v$V\" >/dev/null; then\n                      echo \"::error::tag v$V does not exist on origin\"\n                      exit 1\n                  fi\n"
+editable.workflow_keys = "on:\n    push:\n        branches:\n            - main\n    workflow_dispatch:\n        inputs:\n            version:\n                description: \"Testing rollback metrics only, not a real rollback: redeploys main's current code under this release label, as X.Y.Z with tag vX.Y.Z on origin; empty deploys main as usual\"\n                type: string\n                required: false\n                default: \"\"\n\npermissions:\n    contents: read\n\nconcurrency:\n    group: cd-caller-${{ github.ref }}\n    cancel-in-progress: false\n"
 
 [managed-content.".github/workflows/ci.yml"]
 template = "bakelib.spaces.github_actions:ci.yml"
@@ -29,7 +31,7 @@ editable.pin_zerv_versioning_wislertt_zerv = "0b418ccb61ce9fdf61e6f7fb27fd918b89
 
 [managed-content.".github/workflows/deploy-report.yml"]
 template = "bakelib.spaces.github_actions:deploy-report.yml"
-hash = "sha256:3bb7a409c0fbc6fb2171283ace8cfa1dd4ca893d46b782d7c095cc375cd359ff"
+hash = "sha256:cc1cfb9c4b03c3014a9ed0d013dc2e143fa599feb5504d96a41df9debdbd31c4"
 
 [managed-content.".github/workflows/lint.yml"]
 template = "bakelib.spaces.github_actions:lint.yml"
