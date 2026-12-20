@@ -100,7 +100,7 @@ CI_STEPS = {
         secrets=frozenset({"CODECOV_TOKEN"}),
         text="""\
 - name: upload-coverage-reports-to-codecov
-  if: ${{ matrix.os == 'ubuntu-latest' }}
+  if: ${{ runner.os == 'Linux' }}
   uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
   with:
       fail_ci_if_error: true
@@ -114,7 +114,7 @@ CI_STEPS = {
         secrets=frozenset({"SONAR_TOKEN"}),
         text="""\
 - name: sonarqube-scan
-  if: ${{ matrix.os == 'ubuntu-latest' }}
+  if: ${{ runner.os == 'Linux' }}
   uses: SonarSource/sonarqube-scan-action@df8fcbf68e4d0aa897a60b23717c13dec6bfe079 # v9.0.0
   env:
       SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}

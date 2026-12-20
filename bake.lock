@@ -50,7 +50,7 @@ hash = "sha256:33e903e4609bfc0e84bc5fbf610c0c655e434a7b68c1c66a08c8541dc8d8ed19"
 
 [managed-content.".github/workflows/test.yml"]
 template = "bakelib.spaces.github_actions:test.yml"
-hash = "sha256:7205f140b1cbdc7fff0819f30a7a33b6a72ca9298cf470f2339e147b376cc35d"
+hash = "sha256:67280ad432067942416af943ef130460bd541eefc02c69cd67421d3af578ad6c"
 
 [managed-content.".gitignore"]
 template = "bakelib.spaces.base:gitignore"
