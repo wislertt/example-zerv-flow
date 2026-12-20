@@ -71,6 +71,16 @@ jobs:
                   VERSION: ${{ inputs.semver }}
               run: bake deploy --version "$VERSION"
 
+            # the demo ships nothing in these formats; it shows what zerv computed for them
+            - name: print-version-formats
+              shell: bash
+              env:
+                  PEP440: ${{ inputs.pep440 }}
+                  DOCKER_TAG: ${{ inputs.docker_tag }}
+              run: |
+                  echo "PEP440: ${PEP440}"
+                  echo "Docker Tag: ${DOCKER_TAG}"
+
             - name: check-deploy
               shell: bash
               env:
