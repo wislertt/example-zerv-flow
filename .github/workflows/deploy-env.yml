@@ -36,7 +36,7 @@ jobs:
     lock:
         name: lock-${{ inputs.lock_key }}
         if: ${{ fromJson(inputs.deploy_labels)[format('deploy-{0}', inputs.env)] }}
-        uses: wislertt/zerv/.github/workflows/shared-lock.yml@f4464ed1aa7bdee91bf735deadae4f233a918e44 # v0.8.54
+        uses: wislertt/zerv/.github/workflows/shared-lock.yml@0b418ccb61ce9fdf61e6f7fb27fd918b895fff14 # v1.0.0
         with:
             key: ${{ inputs.lock_key }}
             key_owner: ${{ inputs.lock_key_owner }}
@@ -45,25 +45,60 @@ jobs:
     deploy:
         name: deploy-${{ inputs.env }}
         needs: lock
-        runs-on: ubuntu-latest
+        runs-on: ubuntu-26.04
         timeout-minutes: 30
+        # the caller grants contents: write for the lock; the deploy itself only reads
+        permissions:
+            contents: read
         steps:
-            - name: dummy-deploy-with-environment
+            # lead time and fixes in the deploy event read the history and the pull request refs
+            - name: checkout
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  fetch-depth: 0
+                  filter: blob:none
+
+            - name: setup-mise
+              uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+              with:
+                  cache: false # a deploy job restores no cache
+
+            # records the deployed and check events in deploy-events/ (GitHub Actions only)
+            - name: deploy
               shell: bash
-              run: |
-                  echo "Deploying to environment: ${INPUTS_ENV}"
-                  echo "Semver: ${INPUTS_SEMVER}"
-                  echo "PEP440: ${INPUTS_PEP440}"
-                  echo "Docker Tag: ${INPUTS_DOCKER_TAG}"
               env:
-                  INPUTS_ENV: ${{ inputs.env }}
-                  INPUTS_SEMVER: ${{ inputs.semver }}
-                  INPUTS_PEP440: ${{ inputs.pep440 }}
-                  INPUTS_DOCKER_TAG: ${{ inputs.docker_tag }}
+                  ENV: ${{ inputs.env }}
+                  VERSION: ${{ inputs.semver }}
+              run: bake deploy --version "$VERSION"
+
+            # the demo ships nothing in these formats; it shows what zerv computed for them
+            - name: print-version-formats
+              shell: bash
+              env:
+                  PEP440: ${{ inputs.pep440 }}
+                  DOCKER_TAG: ${{ inputs.docker_tag }}
+              run: |
+                  echo "PEP440: ${PEP440}"
+                  echo "Docker Tag: ${DOCKER_TAG}"
+
+            - name: check-deploy
+              shell: bash
+              env:
+                  ENV: ${{ inputs.env }}
+                  VERSION: ${{ inputs.semver }}
+              run: bake check-deploy --version "$VERSION"
+
+            - name: upload-deploy-event
+              if: ${{ !cancelled() }}
+              uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+              with:
+                  name: deploy-event-${{ inputs.env }}-${{ github.run_attempt }}
+                  path: deploy-events/
+                  if-no-files-found: ignore
 
     unlock:
         name: unlock-${{ inputs.lock_key }}
-        uses: wislertt/zerv/.github/workflows/shared-unlock.yml@f4464ed1aa7bdee91bf735deadae4f233a918e44 # v0.8.54
+        uses: wislertt/zerv/.github/workflows/shared-unlock.yml@0b418ccb61ce9fdf61e6f7fb27fd918b895fff14 # v1.0.0
         needs: [lock, deploy]
         if: ${{ always() && inputs.unlock_after_deploy == true && needs.lock.result != 'skipped' }}
         with:

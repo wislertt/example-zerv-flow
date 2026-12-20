@@ -1,7 +1,7 @@
 # /// script
 # requires-python = ">=3.14"
 # dependencies = [
-#     "bakefile[lib]>=0.0.26",
+#     "bakefile[lib]==0.0.131b2.post19",
 # ]
 #
 # # Debug with local bakefile in editable mode
@@ -11,13 +11,21 @@
 
 from pathlib import Path
 
-from bake import command
+from bake import Step, Steps, command, console
 from bakelib import (
+    BaseEnv,
+    BaseVersionedDeployableSpace,
     CiStep,
+    DeployEventsSpace,
+    EnvBakebook,
     RenovateSpace,
     RustSpace,
     SecurityGitHubActionsSpace,
+    TestStep,
+    TestSteps,
+    TokenPermission,
     ZervFlowGitHubActionsSpace,
+    get_bakebook,
 )
 from bakelib.spaces.github_actions import (
     ZERV_CHECK_DEPLOY_ENV_LABELS,
@@ -29,7 +37,7 @@ from bakelib.spaces.github_actions import (
 
 CI_MINIMAL_GATE = """\
 name: ci-minimal-gate
-runs-on: ubuntu-latest
+runs-on: ubuntu-26.04
 timeout-minutes: 30
 permissions:
     pull-requests: read # read the ci-minimal label of the pull request
@@ -64,7 +72,7 @@ if: ${{ needs.ci-minimal-gate.outputs.minimal != 'true' }}
 CI_STEPS = {
     # bakelib's rust lint runs cargo +nightly fmt and clippy
     "install-nightly-toolchain": CiStep(
-        phase="after_install",
+        hook="after_install",
         workflows=frozenset({"lint"}),
         text="""\
 - name: install-nightly-toolchain
@@ -73,7 +81,7 @@ CI_STEPS = {
     ),
     # https://github.com/rust-lang/rustup/issues/3104
     "verify-rust-toolchain": CiStep(
-        phase="after_install",
+        hook="after_install",
         workflows=frozenset({"test"}),
         text="""\
 - name: verify-rust-toolchain
@@ -87,39 +95,65 @@ CI_STEPS = {
 """,
     ),
     "upload-coverage-reports-to-codecov": CiStep(
-        phase="after_test",
+        hook="after_test",
         workflows=frozenset({"test"}),
-        secrets=frozenset({"CODECOV_TOKEN"}),
+        permissions={
+            "id-token": TokenPermission("write", "upload coverage to Codecov by OIDC")
+        },
         text="""\
 - name: upload-coverage-reports-to-codecov
-  if: ${{ matrix.os == 'ubuntu-latest' }}
+  if: ${{ runner.os == 'Linux' }}
   uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
   with:
       fail_ci_if_error: true
-      token: ${{ secrets.CODECOV_TOKEN }}
+      use_oidc: true
       verbose: true
 """,
     ),
     "sonarqube-scan": CiStep(
-        phase="after_test",
+        hook="after_test",
         workflows=frozenset({"test"}),
-        secrets=frozenset({"SONAR_TOKEN"}),
+        permissions={
+            "id-token": TokenPermission("write", "SonarQube Cloud secretless analysis")
+        },
         text="""\
+- name: sonarqube-auth
+  id: sonarqube-auth
+  if: ${{ runner.os == 'Linux' }}
+  uses: SonarSource/sonarqube-auth-action@b372e2c2930aadfcc4f4399446da1e12772709ad # v1.2.0
+
 - name: sonarqube-scan
-  if: ${{ matrix.os == 'ubuntu-latest' }}
-  uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
-  env:
-      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+  if: ${{ runner.os == 'Linux' }}
+  uses: SonarSource/sonarqube-scan-action@df8fcbf68e4d0aa897a60b23717c13dec6bfe079 # v9.0.0
+  with:
+      args: >-
+          -Dsonar.organization=${{ steps.sonarqube-auth.outputs.organization }}
+          -Dsonar.projectKey=${{ steps.sonarqube-auth.outputs.project-key }}
 """,
     ),
 }
 
 
+# "default" is deploy-no-env's target; d, n and p are deploy-all-env's, picked by the ENV variable
+DEPLOY_ENVS = ("default", "d", "n", "p")
+
+
+class DeployEnv(BaseEnv):
+    ENV_PRIORITY_ORDER = DEPLOY_ENVS
+
+
 class MyBakebook(
-    ZervFlowGitHubActionsSpace, SecurityGitHubActionsSpace, RenovateSpace, RustSpace
+    DeployEventsSpace,
+    BaseVersionedDeployableSpace,
+    ZervFlowGitHubActionsSpace,
+    SecurityGitHubActionsSpace,
+    RenovateSpace,
+    RustSpace,
+    EnvBakebook[DeployEnv],
 ):
     bake_manage_content = True
     zerv_flow = ZERV_FLOW
+    env: DeployEnv = DeployEnv("default")
 
     def _get_zerv_flow_jobs(self) -> ZervFlowJobs:
         jobs = super()._get_zerv_flow_jobs()
@@ -142,14 +176,53 @@ class MyBakebook(
     def _get_action_pin_sources(self) -> list[Path]:
         return [*super()._get_action_pin_sources(), Path("bakefile.py")]
 
-    def test(self) -> None:
-        env: dict[str, str] = {}
-        env["RUST_LOG"] = "cargo_tarpaulin=off"
+    def _get_production_envs(self) -> set[str]:
+        return {*super()._get_production_envs(), "p"}
+
+    # the demo deploys nothing: each step prints what a real deploy would do
+    def _get_deploy_steps(
+        self, *, version: str | None = None, **options: object
+    ) -> Steps[Step]:
+        steps = super()._get_deploy_steps(version=version, **options)
+        return steps.add(
+            {
+                "dummy-deploy": Step(
+                    lambda: console.echo(f"Deploying {version} to env {self.env}"),
+                    help="Print the env and version a real deploy would ship",
+                )
+            }
+        )
+
+    def _get_check_deploy_steps(self, version: str, **options: object) -> Steps[Step]:
+        steps = super()._get_check_deploy_steps(version, **options)
+        return steps.add(
+            {
+                "dummy-health-check": Step(
+                    lambda: console.echo(f"Env {self.env} serves {version}"),
+                    help="Print the health check a real deploy would run",
+                )
+            }
+        )
+
+    def _get_test_steps(self, **options: object) -> TestSteps:
+        return (
+            super()
+            ._get_test_steps(**options)
+            .add(
+                {
+                    "cargo-tarpaulin": TestStep(
+                        self._cargo_tarpaulin, at="test", fold=False
+                    )
+                }
+            )
+        )
+
+    def _cargo_tarpaulin(self) -> None:
         self.ctx.run(
             "cargo tarpaulin --out Xml --out Html --out Lcov "
             "--output-dir coverage --exclude-files 'src/main.rs' "
             "-- --quiet",
-            env=env,
+            env={"RUST_LOG": "cargo_tarpaulin=off"},
         )
 
     @command()
@@ -161,4 +234,4 @@ class MyBakebook(
         self.ctx.run("open coverage/tarpaulin-report.html")
 
 
-bakebook = MyBakebook()
+bakebook = get_bakebook([MyBakebook(env=DeployEnv(env)) for env in DEPLOY_ENVS])
