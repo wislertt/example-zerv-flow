@@ -198,11 +198,14 @@ class MyBakebook(
         return steps.add(
             {
                 "dummy-health-check": Step(
-                    lambda: console.echo(f"Env {self.env} serves {version}"),
+                    self._failing_health_check,
                     help="Print the health check a real deploy would run",
                 )
             }
         )
+
+    def _failing_health_check(self) -> None:
+        raise RuntimeError(f"forced check failure in env {self.env}")
 
     def _get_test_steps(self, **options: object) -> TestSteps:
         return (
