@@ -24,6 +24,7 @@ from bakelib import (
     SecurityGitHubActionsSpace,
     TestStep,
     TestSteps,
+    TokenPermission,
     ZervFlowGitHubActionsSpace,
     get_bakebook,
 )
@@ -97,27 +98,38 @@ CI_STEPS = {
     "upload-coverage-reports-to-codecov": CiStep(
         hook="after_test",
         workflows=frozenset({"test"}),
-        secrets=frozenset({"CODECOV_TOKEN"}),
+        permissions={
+            "id-token": TokenPermission("write", "upload coverage to Codecov by OIDC")
+        },
         text="""\
 - name: upload-coverage-reports-to-codecov
   if: ${{ runner.os == 'Linux' }}
   uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
   with:
       fail_ci_if_error: true
-      token: ${{ secrets.CODECOV_TOKEN }}
+      use_oidc: true
       verbose: true
 """,
     ),
     "sonarqube-scan": CiStep(
         hook="after_test",
         workflows=frozenset({"test"}),
-        secrets=frozenset({"SONAR_TOKEN"}),
+        permissions={
+            "id-token": TokenPermission("write", "SonarQube Cloud secretless analysis")
+        },
         text="""\
+- name: sonarqube-auth
+  id: sonarqube-auth
+  if: ${{ runner.os == 'Linux' }}
+  uses: SonarSource/sonarqube-auth-action@b372e2c2930aadfcc4f4399446da1e12772709ad # v1.2.0
+
 - name: sonarqube-scan
   if: ${{ runner.os == 'Linux' }}
   uses: SonarSource/sonarqube-scan-action@df8fcbf68e4d0aa897a60b23717c13dec6bfe079 # v9.0.0
-  env:
-      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+  with:
+      args: >-
+          -Dsonar.organization=${{ steps.sonarqube-auth.outputs.organization }}
+          -Dsonar.projectKey=${{ steps.sonarqube-auth.outputs.project-key }}
 """,
     ),
 }

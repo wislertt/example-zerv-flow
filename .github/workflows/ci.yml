@@ -85,12 +85,10 @@ jobs:
     test:
         needs: ci-minimal-gate
         if: ${{ needs.ci-minimal-gate.outputs.minimal != 'true' }}
+        permissions:
+            contents: read
+            id-token: write # upload coverage to Codecov by OIDC; SonarQube Cloud secretless analysis
         uses: $/.github/workflows/test.yml
-        # repository secrets; to use an environment, take this job over in the section's block and drop the ignore
-        # arbitre ignore=secrets-outside-env
-        secrets:
-            CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
-            SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
 
     lint:
         needs: ci-minimal-gate
