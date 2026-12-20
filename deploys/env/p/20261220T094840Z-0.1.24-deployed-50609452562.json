@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "repo": "wislertt/example-zerv-flow",
+  "unit": "env",
+  "env": "p",
+  "version": "0.1.24",
+  "sha": "98dd8f6298f550fc36936dd2fa5a223dd706b978",
+  "ref": "refs/heads/main",
+  "event_name": "workflow_dispatch",
+  "from_pull_request": false,
+  "kind": "deployed",
+  "time": "2026-12-20T09:48:40Z",
+  "run_id": "50609452562",
+  "run_attempt": "1",
+  "run_url": "https://github.com/wislertt/example-zerv-flow/actions/runs/50609452562",
+  "production": true,
+  "range_start": "98dd8f6298f550fc36936dd2fa5a223dd706b978",
+  "fixes": [],
+  "changes": [],
+  "lead_time_source": "git"
+}
