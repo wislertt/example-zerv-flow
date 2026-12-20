@@ -5,11 +5,11 @@ pipx.uvx = true
 [tools]
 "aqua:cargo-bins/cargo-binstall" = "latest"
 "aqua:rust-lang/rustup" = "latest"
+arbitre = "latest"
 bun = "latest"
 "cargo:cargo-audit" = "latest"
 "cargo:cargo-sort" = "latest" # add to bakefile
 "cargo:cargo-tarpaulin" = "latest"
-jactionlint = "latest"
 "npm:actions-up" = "latest"
 "npm:oxfmt" = "latest"
 "pipx:bakefile" = "0.0.131b2.post17"

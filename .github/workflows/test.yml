@@ -33,7 +33,7 @@ jobs:
                   fetch-depth: 0
 
             - name: setup-mise
-              uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+              uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
 
             - name: cache-deps
               env:
@@ -74,7 +74,7 @@ jobs:
 
             - name: sonarqube-scan
               if: ${{ matrix.os == 'ubuntu-latest' }}
-              uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
+              uses: SonarSource/sonarqube-scan-action@df8fcbf68e4d0aa897a60b23717c13dec6bfe079 # v9.0.0
               env:
                   SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
 
