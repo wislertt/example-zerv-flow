@@ -11,15 +11,20 @@
 
 from pathlib import Path
 
-from bake import command
+from bake import Step, Steps, command, console
 from bakelib import (
+    BaseEnv,
+    BaseVersionedDeployableSpace,
     CiStep,
+    DeployEventsSpace,
+    EnvBakebook,
     RenovateSpace,
     RustSpace,
     SecurityGitHubActionsSpace,
     TestStep,
     TestSteps,
     ZervFlowGitHubActionsSpace,
+    get_bakebook,
 )
 from bakelib.spaces.github_actions import (
     ZERV_CHECK_DEPLOY_ENV_LABELS,
@@ -117,14 +122,26 @@ CI_STEPS = {
 }
 
 
+# "default" is deploy-no-env's target; d, n and p are deploy-all-env's, picked by the ENV variable
+DEPLOY_ENVS = ("default", "d", "n", "p")
+
+
+class DeployEnv(BaseEnv):
+    ENV_PRIORITY_ORDER = DEPLOY_ENVS
+
+
 class MyBakebook(
+    DeployEventsSpace,
+    BaseVersionedDeployableSpace,
     ZervFlowGitHubActionsSpace,
     SecurityGitHubActionsSpace,
     RenovateSpace,
     RustSpace,
+    EnvBakebook[DeployEnv],
 ):
     bake_manage_content = True
     zerv_flow = ZERV_FLOW
+    env: DeployEnv = DeployEnv("default")
 
     def _get_zerv_flow_jobs(self) -> ZervFlowJobs:
         jobs = super()._get_zerv_flow_jobs()
@@ -146,6 +163,34 @@ class MyBakebook(
 
     def _get_action_pin_sources(self) -> list[Path]:
         return [*super()._get_action_pin_sources(), Path("bakefile.py")]
+
+    def _get_production_envs(self) -> set[str]:
+        return {*super()._get_production_envs(), "p"}
+
+    # the demo deploys nothing: each step prints what a real deploy would do
+    def _get_deploy_steps(
+        self, *, version: str | None = None, **options: object
+    ) -> Steps[Step]:
+        steps = super()._get_deploy_steps(version=version, **options)
+        return steps.add(
+            {
+                "dummy-deploy": Step(
+                    lambda: console.echo(f"Deploying {version} to env {self.env}"),
+                    help="Print the env and version a real deploy would ship",
+                )
+            }
+        )
+
+    def _get_check_deploy_steps(self, version: str, **options: object) -> Steps[Step]:
+        steps = super()._get_check_deploy_steps(version, **options)
+        return steps.add(
+            {
+                "dummy-health-check": Step(
+                    lambda: console.echo(f"Env {self.env} serves {version}"),
+                    help="Print the health check a real deploy would run",
+                )
+            }
+        )
 
     def _get_test_steps(self, **options: object) -> TestSteps:
         return (
@@ -177,4 +222,4 @@ class MyBakebook(
         self.ctx.run("open coverage/tarpaulin-report.html")
 
 
-bakebook = MyBakebook()
+bakebook = get_bakebook([MyBakebook(env=DeployEnv(env)) for env in DEPLOY_ENVS])
