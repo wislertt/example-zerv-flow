@@ -18,8 +18,10 @@ jobs:
         name: deploy
         runs-on: ubuntu-26.04
         timeout-minutes: 30
+        # the caller grants contents: write and pull-requests: read
         permissions:
-            contents: read
+            contents: write # deploy and check-deploy push their deploy events to the storage branch
+            pull-requests: read # deploy links each shipped commit to its pull request for lead time
         steps:
             # lead time and fixes in the deploy event read the history and the pull request refs
             - name: checkout
@@ -33,11 +35,12 @@ jobs:
               with:
                   cache: false # a deploy job restores no cache
 
-            # records the deployed and check events in deploy-events/ (GitHub Actions only)
+            # pushes the deployed event to the storage branch; gh reads GH_TOKEN to link pull requests
             - name: deploy
               shell: bash
               env:
                   VERSION: ${{ inputs.semver }}
+                  GH_TOKEN: ${{ github.token }}
               run: bake deploy --version "$VERSION"
 
             # the demo ships nothing in these formats; it shows what zerv computed for them
@@ -55,12 +58,3 @@ jobs:
               env:
                   VERSION: ${{ inputs.semver }}
               run: bake check-deploy --version "$VERSION"
-
-            - name: upload-deploy-event
-              if: ${{ !cancelled() }}
-              uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-              with:
-                  name: deploy-event-default-${{ github.run_attempt }}
-                  path: deploy-events/
-                  if-no-files-found: ignore
-                  retention-days: 7 # record-deploy-events reads it when the run completes
