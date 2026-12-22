@@ -191,7 +191,7 @@ class MyBakebook(
             {
                 "dummy-deploy": Step(
                     lambda: console.echo(
-                        f"Deploying {self.env} to env {version}", highlight=False
+                        f"Deploying {version} to env {self.env}", highlight=False
                     ),
                     help="Print the env and version a real deploy would ship",
                 )
