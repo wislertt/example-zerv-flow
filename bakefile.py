@@ -1,7 +1,7 @@
 # /// script
 # requires-python = ">=3.14"
 # dependencies = [
-#     "bakefile[lib]==0.0.135b3.post4",
+#     "bakefile[lib]==0.0.135",
 # ]
 #
 # # Debug with local bakefile in editable mode
