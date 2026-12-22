@@ -1,7 +1,7 @@
 # /// script
 # requires-python = ">=3.14"
 # dependencies = [
-#     "bakefile[lib]==0.0.134b3.post1",
+#     "bakefile[lib]==0.0.135b3.post4",
 # ]
 #
 # # Debug with local bakefile in editable mode
@@ -191,7 +191,7 @@ class MyBakebook(
             {
                 "dummy-deploy": Step(
                     lambda: console.echo(
-                        f"Deploying {self.env} to env {version}", highlight=False
+                        f"Deploying {version} to env {self.env}", highlight=False
                     ),
                     help="Print the env and version a real deploy would ship",
                 )
