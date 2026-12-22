@@ -1,7 +1,7 @@
 # /// script
 # requires-python = ">=3.14"
 # dependencies = [
-#     "bakefile[lib]==0.0.131b2.post24",
+#     "bakefile[lib]==0.0.134b3.post1",
 # ]
 #
 # # Debug with local bakefile in editable mode
@@ -16,14 +16,15 @@ from bakelib import (
     BaseEnv,
     BaseVersionedDeployableSpace,
     CiStep,
-    DeployEventsSpace,
     EnvBakebook,
     RenovateSpace,
+    RootDeployEventsSpace,
     RustSpace,
     SecurityGitHubActionsSpace,
     TestStep,
     TestSteps,
     TokenPermission,
+    UnitDeployEventsSpace,
     ZervFlowGitHubActionsSpace,
     get_bakebook,
 )
@@ -143,7 +144,8 @@ class DeployEnv(BaseEnv):
 
 
 class MyBakebook(
-    DeployEventsSpace,
+    RootDeployEventsSpace,
+    UnitDeployEventsSpace,
     BaseVersionedDeployableSpace,
     ZervFlowGitHubActionsSpace,
     SecurityGitHubActionsSpace,

@@ -26,7 +26,8 @@ on:
                 type: boolean
 
 permissions:
-    contents: write # zerv lock refs
+    contents: write # zerv lock refs; deploy events on the storage branch
+    pull-requests: read # deploy links each shipped commit to its pull request for lead time
 
 jobs:
     deploy:

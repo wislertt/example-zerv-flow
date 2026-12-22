@@ -26,6 +26,7 @@ jobs:
     # ====================================================
     semantic-release:
         name: semantic-release
+        if: ${{ (!github.event.pull_request || github.event.pull_request.head.repo.full_name == github.repository) }}
         permissions:
             contents: write # push the release tag and the GitHub release
             issues: write # comment on the issues a release resolves
@@ -44,7 +45,7 @@ jobs:
     create-version-prefix-tags:
         name: create-version-prefix-tags
         needs: [semantic-release, zerv-versioning]
-        if: ${{ needs.semantic-release.outputs.new_release_published == 'true' }}
+        if: ${{ needs.semantic-release.outputs.new_release_published == 'true' && (!github.event.pull_request || github.event.pull_request.head.repo.full_name == github.repository) }}
         permissions:
             contents: write # push the version prefix tags
         uses: wislertt/zerv/.github/workflows/shared-create-tags.yml@0b418ccb61ce9fdf61e6f7fb27fd918b895fff14 # v1.0.0
@@ -101,7 +102,8 @@ jobs:
     deploy-all-env:
         name: deploy-all-env
         permissions:
-            contents: write # the zerv deploy lock is a git ref
+            contents: write # the zerv deploy lock is a git ref; deploy events on the storage branch
+            pull-requests: read # deploy links each shipped commit to its pull request for lead time
         needs: [zerv-versioning, validate-version-input]
         uses: ./.github/workflows/deploy-all-env.yml
         with:
@@ -118,6 +120,9 @@ jobs:
     # additional jobs
     deploy-no-env:
         name: deploy-no-env
+        permissions:
+            contents: write # deploy events on the storage branch
+            pull-requests: read # deploy links each shipped commit to its pull request for lead time
         needs: [zerv-versioning, validate-version-input]
         uses: ./.github/workflows/deploy-no-env.yml
         with:
