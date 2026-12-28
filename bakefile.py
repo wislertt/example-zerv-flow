@@ -9,7 +9,13 @@
 # # bakefile = { path = "../bakefile", editable = true }
 # ///
 
+import json
+import os
+import socket
+import subprocess
+import time
 from pathlib import Path
+from urllib.request import urlopen
 
 from bake import Step, Steps, command, console
 from bakelib import (
@@ -181,7 +187,7 @@ class MyBakebook(
     def _get_production_envs(self) -> set[str]:
         return {*super()._get_production_envs(), "p"}
 
-    # the demo deploys nothing: each step prints what a real deploy would do;
+    # the demo deploys nothing: deploy prints, and the check runs the app on this machine;
     # highlight=False, or rich colours 0.1.25 as the number 0.1 and the number 25
     def _get_deploy_steps(
         self, *, version: str | None = None, **options: object
@@ -203,13 +209,49 @@ class MyBakebook(
         return steps.add(
             {
                 "dummy-health-check": Step(
-                    lambda: console.echo(
-                        f"Env {self.env} serves {version}", highlight=False
-                    ),
-                    help="Print the health check a real deploy would run",
+                    lambda: self._health_check(version),
+                    help="Start the app as this env and version, and check its /version",
                 )
             }
         )
+
+    def _health_check(self, version: str) -> None:
+        expected = {"env": str(self.env), "version": version}
+        self.ctx.run("cargo build --locked")
+        if self.ctx.dry_run:
+            return
+        with socket.create_server(("127.0.0.1", 0)) as probe:
+            port = probe.getsockname()[1]
+        app = subprocess.Popen(
+            ["cargo", "run", "--locked", "--quiet"],
+            env={
+                **os.environ,
+                "HOST": "127.0.0.1",
+                "PORT": str(port),
+                "ENV": expected["env"],
+                "VERSION": version,
+            },
+        )
+        try:
+            served = self._read_version(app, f"http://127.0.0.1:{port}/version")
+        finally:
+            app.terminate()
+            app.wait()
+        if served != expected:
+            console.error(f"/version answered {served}, expected {expected}")
+            raise SystemExit(1)
+        console.echo(f"Env {self.env} serves {version}", highlight=False)
+
+    def _read_version(self, app: subprocess.Popen[bytes], url: str) -> object:
+        deadline = time.monotonic() + 30
+        while app.poll() is None and time.monotonic() < deadline:
+            try:
+                with urlopen(url, timeout=1) as response:
+                    return json.load(response)
+            except OSError:
+                time.sleep(0.2)
+        console.error(f"The app stopped or did not answer {url} within 30 seconds")
+        raise SystemExit(1)
 
     def _get_test_steps(self, **options: object) -> TestSteps:
         return (
