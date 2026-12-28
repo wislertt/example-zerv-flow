@@ -34,6 +34,7 @@ from bakelib import (
     ZervFlowGitHubActionsSpace,
     get_bakebook,
 )
+from bakelib.managed_content import ManagedFile
 from bakelib.spaces.github_actions import (
     ZERV_CHECK_DEPLOY_ENV_LABELS,
     ZERV_CHECK_DEPLOY_LABEL,
@@ -180,6 +181,12 @@ class MyBakebook(
 
     def _get_ci_steps(self) -> dict[str, CiStep]:
         return {**super()._get_ci_steps(), **CI_STEPS}
+
+    def _get_managed_files(self) -> dict[str, ManagedFile]:
+        files = super()._get_managed_files()
+        # It would copy fnox.local.toml, a secret store, into every new worktree
+        files[".worktreeinclude"] = files[".worktreeinclude"].detach()
+        return files
 
     def _get_action_pin_sources(self) -> list[Path]:
         return [*super()._get_action_pin_sources(), Path("bakefile.py")]

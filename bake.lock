@@ -40,8 +40,7 @@ editable.jobs = "    cargo-audit:\n        name: cargo-audit\n        runs-on: u
 
 [managed-content.".github/workflows/semantic-pull-request.yml"]
 template = "bakelib.spaces.github_actions:semantic-pull-request.yml"
-hash = "sha256:9377b70f41d3f50a82aff94246f213aa475e82233180c08469f42c356b08737b"
-editable.pin_semantic_pull_request_amannn_action_semantic_pull_request = "b0fd9c20aede61f407aa35cbbc880859a51ceac5 # v6.1.5"
+hash = "sha256:33e903e4609bfc0e84bc5fbf610c0c655e434a7b68c1c66a08c8541dc8d8ed19"
 
 [managed-content.".github/workflows/test.yml"]
 template = "bakelib.spaces.github_actions:test.yml"
@@ -55,10 +54,6 @@ editable.repo = "coverage/\n*.profraw\n"
 [managed-content.".releaserc.mjs"]
 template = "bakelib.spaces.github_actions:releaserc.mjs"
 hash = "sha256:9a4643861d23438d8a496bb800a588ff58a277cd3f39a8d4af34febf978f8607"
-
-[managed-content.".worktreeinclude"]
-template = "bakelib.spaces.base:worktreeinclude"
-hash = "sha256:5c58478e10a3ad2043265fc82e6100f1d0d2f1a179206983e90bfc7fd5c7f546"
 
 [managed-content."oxfmt.config.ts"]
 template = "bakelib.spaces.base:oxfmt-config.ts"
