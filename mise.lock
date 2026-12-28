@@ -302,7 +302,7 @@ uv = { path = ".mise/locks/pipx-zerv-version/1.0.4", digest = "sha256:054400f48c
 [[tools.rust]]
 version = "1.101.0"
 backend = "core:rust"
-specifiers = ["1.101"]
+specifiers = ["1.101.0"]
 
 [tools.rust.options]
 components = "clippy,rustfmt"
