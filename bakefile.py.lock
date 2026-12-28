@@ -8,7 +8,7 @@ resolution-markers = [
 ]
 
 [manifest]
-requirements = [{ name = "bakefile", extras = ["lib"], specifier = "==0.0.149" }]
+requirements = [{ name = "bakefile", extras = ["lib"], specifier = ">=0.0.149" }]
 
 [[package]]
 name = "annotated-doc"
