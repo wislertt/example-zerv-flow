@@ -4,9 +4,45 @@ pub fn get_server_address() -> String {
     format!("{}:{}", host, port)
 }
 
+pub struct Release {
+    pub env: String,
+    pub version: String,
+}
+
+pub fn get_release() -> Release {
+    release_from(|name| std::env::var(name).ok())
+}
+
+fn release_from(var: impl Fn(&str) -> Option<String>) -> Release {
+    Release {
+        env: var("ENV").unwrap_or_else(|| "default".to_string()),
+        version: var("VERSION").unwrap_or_else(|| env!("CARGO_PKG_VERSION").to_string()),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn test_release_from_set_variables() {
+        let release = release_from(|name| match name {
+            "ENV" => Some("n".to_string()),
+            "VERSION" => Some("1.1.3-alpha.1.post.2".to_string()),
+            _ => None,
+        });
+
+        assert_eq!(release.env, "n");
+        assert_eq!(release.version, "1.1.3-alpha.1.post.2");
+    }
+
+    #[test]
+    fn test_release_from_unset_variables() {
+        let release = release_from(|_| None);
+
+        assert_eq!(release.env, "default");
+        assert_eq!(release.version, env!("CARGO_PKG_VERSION"));
+    }
 
     #[test]
     fn test_get_server_address_default() {
