@@ -144,7 +144,7 @@ puts the environment back to a known state.
     - `deploy` for environment-less deployments (e.g., immutable releases)
     - `pre-release` for creating release candidates with tagging
     - These label prefixes can be configured to match your deployment naming conventions
-- **Deploy and check**: `bake deploy` only prints what it would ship. `bake check-deploy` starts the Rust app on the CI runner with the environment and version being checked, and fails unless `GET /version` answers with both:
+- **Deploy and check**: `bake deploy` ships nothing: it prints what it would ship and records a deploy event. `bake check-deploy` starts the Rust app on the CI runner with the environment and version being checked, and fails unless `GET /version` answers with both:
 
     ```json
     { "env": "n", "version": "1.1.3-alpha.1.post.2" }
