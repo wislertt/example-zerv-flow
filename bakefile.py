@@ -1,7 +1,7 @@
 # /// script
 # requires-python = ">=3.14"
 # dependencies = [
-#     "bakefile[lib]==0.0.135",
+#     "bakefile[lib]>=0.0.149",
 # ]
 #
 # # Debug with local bakefile in editable mode
@@ -9,7 +9,13 @@
 # # bakefile = { path = "../bakefile", editable = true }
 # ///
 
+import json
+import os
+import socket
+import subprocess
+import time
 from pathlib import Path
+from urllib.request import urlopen
 
 from bake import Step, Steps, command, console
 from bakelib import (
@@ -28,6 +34,7 @@ from bakelib import (
     ZervFlowGitHubActionsSpace,
     get_bakebook,
 )
+from bakelib.managed_content import ManagedFile
 from bakelib.spaces.github_actions import (
     ZERV_CHECK_DEPLOY_ENV_LABELS,
     ZERV_CHECK_DEPLOY_LABEL,
@@ -104,7 +111,7 @@ CI_STEPS = {
         text="""\
 - name: upload-coverage-reports-to-codecov
   if: ${{ runner.os == 'Linux' }}
-  uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+  uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
   with:
       fail_ci_if_error: true
       use_oidc: true
@@ -175,13 +182,19 @@ class MyBakebook(
     def _get_ci_steps(self) -> dict[str, CiStep]:
         return {**super()._get_ci_steps(), **CI_STEPS}
 
+    def _get_managed_files(self) -> dict[str, ManagedFile]:
+        files = super()._get_managed_files()
+        # It would copy fnox.local.toml, a secret store, into every new worktree
+        files[".worktreeinclude"] = files[".worktreeinclude"].detach()
+        return files
+
     def _get_action_pin_sources(self) -> list[Path]:
         return [*super()._get_action_pin_sources(), Path("bakefile.py")]
 
     def _get_production_envs(self) -> set[str]:
         return {*super()._get_production_envs(), "p"}
 
-    # the demo deploys nothing: each step prints what a real deploy would do;
+    # the demo deploys nothing: deploy prints, and the check runs the app on this machine;
     # highlight=False, or rich colours 0.1.25 as the number 0.1 and the number 25
     def _get_deploy_steps(
         self, *, version: str | None = None, **options: object
@@ -203,13 +216,49 @@ class MyBakebook(
         return steps.add(
             {
                 "dummy-health-check": Step(
-                    lambda: console.echo(
-                        f"Env {self.env} serves {version}", highlight=False
-                    ),
-                    help="Print the health check a real deploy would run",
+                    lambda: self._health_check(version),
+                    help="Start the app as this env and version, and check its /version",
                 )
             }
         )
+
+    def _health_check(self, version: str) -> None:
+        expected = {"env": str(self.env), "version": version}
+        self.ctx.run("cargo build --locked")
+        if self.ctx.dry_run:
+            return
+        with socket.create_server(("127.0.0.1", 0)) as probe:
+            port = probe.getsockname()[1]
+        app = subprocess.Popen(
+            ["cargo", "run", "--locked", "--quiet"],
+            env={
+                **os.environ,
+                "HOST": "127.0.0.1",
+                "PORT": str(port),
+                "ENV": expected["env"],
+                "VERSION": version,
+            },
+        )
+        try:
+            served = self._read_version(app, f"http://127.0.0.1:{port}/version")
+        finally:
+            app.terminate()
+            app.wait()
+        if served != expected:
+            console.error(f"/version answered {served}, expected {expected}")
+            raise SystemExit(1)
+        console.echo(f"Env {self.env} serves {version}", highlight=False)
+
+    def _read_version(self, app: subprocess.Popen[bytes], url: str) -> object:
+        deadline = time.monotonic() + 30
+        while app.poll() is None and time.monotonic() < deadline:
+            try:
+                with urlopen(url, timeout=1) as response:
+                    return json.load(response)
+            except OSError:
+                time.sleep(0.2)
+        console.error(f"The app stopped or did not answer {url} within 30 seconds")
+        raise SystemExit(1)
 
     def _get_test_steps(self, **options: object) -> TestSteps:
         return (

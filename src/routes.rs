@@ -1,3 +1,4 @@
+use crate::config::get_release;
 use axum::{Json, Router, routing::get};
 use serde_json::{Value, json};
 
@@ -14,10 +15,19 @@ pub async fn hello_handler() -> Json<Value> {
     }))
 }
 
+pub async fn version_handler() -> Json<Value> {
+    let release = get_release();
+    Json(json!({
+        "env": release.env,
+        "version": release.version
+    }))
+}
+
 pub fn create_router() -> Router {
     Router::new()
         .route("/", get(handler))
         .route("/hello", get(hello_handler))
+        .route("/version", get(version_handler))
 }
 
 #[cfg(test)]
@@ -55,6 +65,20 @@ mod tests {
 
         let json_body: Value = response.json();
         assert_eq!(json_body["message"], "Hello from Axum!");
+    }
+
+    #[tokio::test]
+    async fn test_version_endpoint() {
+        let app = create_test_app();
+        let server = TestServer::new(app);
+
+        let response = server.get("/version").await;
+        response.assert_status(StatusCode::OK);
+
+        let release = get_release();
+        let json_body: Value = response.json();
+        assert_eq!(json_body["env"], release.env);
+        assert_eq!(json_body["version"], release.version);
     }
 
     // Test that JSON responses are properly formatted
