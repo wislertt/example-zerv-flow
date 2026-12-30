@@ -1,5 +1,6 @@
 // managed by bakefile; run `bake mc view <path>` to see what you may edit
 {
     $schema: "https://docs.renovatebot.com/renovate-schema.json",
+    minimumReleaseAge: "1 day",
     extends: ["config:recommended"],
 }

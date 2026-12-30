@@ -3,48 +3,48 @@ revision = 1
 
 [managed-content.".github/renovate.json5"]
 template = "bakelib.spaces.misc:renovate.json5"
-hash = "sha256:4e745051a62f3e13cac31e7c7597ef7d96fbaacab35aace0e6a6ab460ab9c29b"
+hash = "sha256:6fbdf1abbc49b144f84bec7b68f6edb027045f56c2dc21ca575ddaf4cf550e9c"
 editable.extends = ""
 editable.repo = "    extends: [\"config:recommended\"],\n"
 
 [managed-content.".github/workflows/cd.yml"]
 template = "bakelib.spaces.github_actions:cd.yml"
-hash = "sha256:e21128d2f86fcf0f51cec3723820ecc8ea91c5295779ceadcdd45a51cd9bf463"
+hash = "sha256:5b9049dfc2928b41b8bd909c9b7f8cffdc7e3fc2b7b2612eb82e81622bb54b39"
 editable.deploy_with_env = "    deploy-all-env:\n        name: deploy-all-env\n        permissions:\n            contents: write # the zerv deploy lock is a git ref; deploy events on the storage branch\n            pull-requests: read # deploy links each shipped commit to its pull request for lead time\n        needs: [zerv-versioning, validate-version-input]\n        uses: ./.github/workflows/deploy-all-env.yml\n        with:\n            semver: ${{ inputs.version || fromJson(needs.zerv-versioning.outputs.versions).semver }}\n            pep440: ${{ inputs.version || fromJson(needs.zerv-versioning.outputs.versions).pep440 }}\n            docker_tag: ${{ inputs.version || fromJson(needs.zerv-versioning.outputs.versions).docker_tag }}\n            deploy_labels: '{\"deploy-d\": true, \"deploy-n\": true, \"deploy-p\": true}'\n            lock_key_owner: ${{ github.ref }}-${{ github.sha }}-${{ github.run_id }}\n            unlock_after_deploy: true\n"
 editable.deploy_without_env = "    deploy-no-env:\n        name: deploy-no-env\n        permissions:\n            contents: write # deploy events on the storage branch\n            pull-requests: read # deploy links each shipped commit to its pull request for lead time\n        needs: [zerv-versioning, validate-version-input]\n        uses: ./.github/workflows/deploy-no-env.yml\n        with:\n            semver: ${{ inputs.version || fromJson(needs.zerv-versioning.outputs.versions).semver }}\n            pep440: ${{ inputs.version || fromJson(needs.zerv-versioning.outputs.versions).pep440 }}\n            docker_tag: ${{ inputs.version || fromJson(needs.zerv-versioning.outputs.versions).docker_tag }}\n"
 editable.versioning = "    validate-version-input:\n        name: validate-version-input\n        runs-on: ubuntu-26.04\n        timeout-minutes: 5\n        steps:\n            - name: checkout\n              if: ${{ inputs.version != '' }}\n              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n\n            - name: check-version-input\n              if: ${{ inputs.version != '' }}\n              env:\n                  V: ${{ inputs.version }}\n              shell: bash\n              run: |\n                  if [[ ! \"$V\" =~ ^[0-9]+\\.[0-9]+\\.[0-9]+$ ]]; then\n                      echo \"::error::version must be X.Y.Z, got: $V\"\n                      exit 1\n                  fi\n                  if ! git ls-remote --exit-code --tags origin \"refs/tags/v$V\" >/dev/null; then\n                      echo \"::error::tag v$V does not exist on origin\"\n                      exit 1\n                  fi\n"
-editable.workflow_keys = "on:\n    push:\n        branches:\n            - main\n    workflow_dispatch:\n        inputs:\n            version:\n                description: \"Testing rollback metrics only, not a real rollback: redeploys main's current code under this release label, as X.Y.Z with tag vX.Y.Z on origin; empty deploys main as usual\"\n                type: string\n                required: false\n                default: \"\"\n\npermissions:\n    contents: read\n\nconcurrency:\n    group: cd-caller-${{ github.ref }}\n    cancel-in-progress: false\n"
+editable.workflow_keys = "on:\n    push:\n        branches:\n            - main\n    workflow_dispatch:\n        inputs:\n            version:\n                description: \"Testing rollback metrics only, not a real rollback: redeploys main's current code under this release label, as X.Y.Z with tag vX.Y.Z on origin; empty deploys main as usual\"\n                type: string\n                required: false\n                default: \"\"\n\npermissions:\n    contents: read\n\nconcurrency:\n    group: cd-caller-${{ github.ref }}\n    cancel-in-progress: false\n    queue: max # every merge's run waits its turn, so none drops its checks\n"
 
 [managed-content.".github/workflows/ci.yml"]
 template = "bakelib.spaces.github_actions:ci.yml"
-hash = "sha256:bab9b3d0d797557411a25440c75877b26c140845e496c1e89e8e4b4162dfa065"
+hash = "sha256:e1523fd9572ae575272afb848b02e75cb2eef7578cf213fbcf427dcf8d157624"
 editable.deploy_with_env = "    deploy-all-env:\n        name: deploy-all-env\n        permissions:\n            contents: write # the zerv deploy lock is a git ref; deploy events on the storage branch\n            pull-requests: read # deploy links each shipped commit to its pull request for lead time\n        needs: [zerv-versioning, check-deploy-env-labels]\n        uses: ./.github/workflows/deploy-all-env.yml\n        with:\n            semver: ${{ fromJson(needs.zerv-versioning.outputs.versions).semver }}\n            pep440: ${{ fromJson(needs.zerv-versioning.outputs.versions).pep440 }}\n            docker_tag: ${{ fromJson(needs.zerv-versioning.outputs.versions).docker_tag }}\n            deploy_labels: ${{ needs.check-deploy-env-labels.outputs.labels }}\n            lock_key_owner: ${{ github.ref }}\n            unlock_after_deploy: false\n"
 editable.deploy_without_env = "    deploy-no-env:\n        name: deploy-no-env\n        permissions:\n            contents: write # deploy events on the storage branch\n            pull-requests: read # deploy links each shipped commit to its pull request for lead time\n        needs: [zerv-versioning, check-deploy-label]\n        if: ${{ needs.check-deploy-label.outputs.has_label == 'true' }}\n        uses: ./.github/workflows/deploy-no-env.yml\n        with:\n            semver: ${{ fromJson(needs.zerv-versioning.outputs.versions).semver }}\n            pep440: ${{ fromJson(needs.zerv-versioning.outputs.versions).pep440 }}\n            docker_tag: ${{ fromJson(needs.zerv-versioning.outputs.versions).docker_tag }}\n"
 
 [managed-content.".github/workflows/deploy-report.yml"]
 template = "bakelib.spaces.github_actions:deploy-report.yml"
-hash = "sha256:f52d7884cfa0a32acae439d84a2a19a6bc87d02f24909bac5a7e8edc638abbf5"
+hash = "sha256:87c054bcb536c5c35e0b3264d06859133542850980714faff389fd050bc9cad3"
 
 [managed-content.".github/workflows/lint.yml"]
 template = "bakelib.spaces.github_actions:lint.yml"
-hash = "sha256:e4efb65955ede678302407bc2045f1440785e8976ae16c63afa04c0125e4614a"
+hash = "sha256:462eca1a22cea0aab665d6590b0c738b04a01fd848b30486b4ce76875ed5da0f"
 
 [managed-content.".github/workflows/regressed-in.yml"]
 template = "bakelib.spaces.github_actions:regressed-in.yml"
-hash = "sha256:97fa98fe615ed7bb249b0c3ac6d0afa3a1af981f5583e91a69773ab5b44e7cbb"
+hash = "sha256:da4d1103745c2d6cb5e1bde368aa5ef5c737dd4c320dddec7c9493c1ffbc6015"
 
 [managed-content.".github/workflows/security.yml"]
 template = "bakelib.spaces.github_actions:security.yml"
-hash = "sha256:2fe392a7d1e5e5b567f7f89472e8a72da0a0e9d0c8640336be11160d5707500f"
-editable.jobs = "    cargo-audit:\n        name: cargo-audit\n        runs-on: ubuntu-26.04\n        timeout-minutes: 30\n        steps:\n            - name: checkout-repository\n              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n\n            - name: setup-mise\n              uses: jdx/mise-action@a5ec3d509d64a7ab52a24d42140b1d69468bb72d # v5.7.1\n\n            - name: run-cargo-audit\n              shell: bash\n              run: cargo audit\n"
+hash = "sha256:3ec20411512b41209fffb2aeed29015cc453c44989fe8903393fcb9db7aa772d"
+editable.jobs = "    cargo-audit:\n        name: cargo-audit\n        runs-on: ubuntu-26.04\n        timeout-minutes: 30\n        steps:\n            - name: checkout-repository\n              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n\n            - name: setup-mise\n              uses: jdx/mise-action@52c224d3fd1306f28093070a2459b5ad26d3fcf7 # v5.8.0\n\n            - name: run-cargo-audit\n              shell: bash\n              run: cargo audit\n"
 
 [managed-content.".github/workflows/semantic-pull-request.yml"]
 template = "bakelib.spaces.github_actions:semantic-pull-request.yml"
-hash = "sha256:33e903e4609bfc0e84bc5fbf610c0c655e434a7b68c1c66a08c8541dc8d8ed19"
+hash = "sha256:9377b70f41d3f50a82aff94246f213aa475e82233180c08469f42c356b08737b"
 
 [managed-content.".github/workflows/test.yml"]
 template = "bakelib.spaces.github_actions:test.yml"
-hash = "sha256:e6b9e28021eedede79ff0072108eeb8225bba58e52d4f86b7d8e357e50ac6bbf"
+hash = "sha256:808ae2a6e2ea7c4efc40028022cdfa37dd25aa9d434c73417a1a1e367e2d4f84"
 
 [managed-content.".gitignore"]
 template = "bakelib.spaces.base:gitignore"

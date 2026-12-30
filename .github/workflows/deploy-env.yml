@@ -36,7 +36,7 @@ jobs:
     lock:
         name: lock-${{ inputs.lock_key }}
         if: ${{ fromJson(inputs.deploy_labels)[format('deploy-{0}', inputs.env)] }}
-        uses: wislertt/zerv/.github/workflows/shared-lock.yml@5a3bd73705eb14c3509ecc65af167605afc5ec59 # v1.0.4
+        uses: wislertt/zerv/.github/workflows/shared-lock.yml@8369f18fbe0b3f06882c70b1fb8511c9272c4ecf # v1.0.6
         with:
             key: ${{ inputs.lock_key }}
             key_owner: ${{ inputs.lock_key_owner }}
@@ -60,7 +60,7 @@ jobs:
                   filter: blob:none
 
             - name: setup-mise
-              uses: jdx/mise-action@a5ec3d509d64a7ab52a24d42140b1d69468bb72d # v5.7.1
+              uses: jdx/mise-action@52c224d3fd1306f28093070a2459b5ad26d3fcf7 # v5.8.0
               with:
                   cache: false # a deploy job restores no cache
 
@@ -92,7 +92,7 @@ jobs:
 
     unlock:
         name: unlock-${{ inputs.lock_key }}
-        uses: wislertt/zerv/.github/workflows/shared-unlock.yml@5a3bd73705eb14c3509ecc65af167605afc5ec59 # v1.0.4
+        uses: wislertt/zerv/.github/workflows/shared-unlock.yml@8369f18fbe0b3f06882c70b1fb8511c9272c4ecf # v1.0.6
         needs: [lock, deploy]
         if: ${{ always() && inputs.unlock_after_deploy == true && needs.lock.result != 'skipped' }}
         with:
