@@ -267,8 +267,8 @@ specifiers = ["latest"]
 repository = "github.com/azat-io/actions-up"
 
 [[tools."npm:oxfmt"]]
-version = "0.84.0"
-aube = { path = ".mise/locks/npm-oxfmt/0.84.0", digest = "sha256:8a833c19a096554fca4db0b7c520ce1d9127d58c1683f53d32fcdd7acfda7885" }
+version = "0.85.0"
+aube = { path = ".mise/locks/npm-oxfmt/0.85.0", digest = "sha256:67c58bc122656872e808064b6c79fa78f5452f41f780e12ed4d0665257ae933b" }
 backend = "npm:oxfmt"
 specifiers = ["latest"]
 
@@ -276,10 +276,10 @@ specifiers = ["latest"]
 repository = "github.com/oxc-project/oxc"
 
 [[tools."pipx:bakefile"]]
-version = "0.0.149"
+version = "0.0.160"
 backend = "pipx:bakefile"
 specifiers = ["latest"]
-uv = { path = ".mise/locks/pipx-bakefile/0.0.149", digest = "sha256:0b667eba44b2f2a3c1637d3f478ab54e0446532dd7979b5af9834da99421659e" }
+uv = { path = ".mise/locks/pipx-bakefile/0.0.160", digest = "sha256:e411828c1eda746f1894a33c929f6a8ba03d1e032fa629ff3b715976cc7506bb" }
 
 [[tools."pipx:pre-commit"]]
 version = "4.7.0"
@@ -294,10 +294,10 @@ specifiers = ["latest"]
 uv = { path = ".mise/locks/pipx-toml-sort/0.26.0", digest = "sha256:4a0b282969fec79410534de75e0dbed5fdb7d73a6000e1d5a8c96e5931006591" }
 
 [[tools."pipx:zerv-version"]]
-version = "1.0.4"
+version = "1.0.6"
 backend = "pipx:zerv-version"
 specifiers = ["latest"]
-uv = { path = ".mise/locks/pipx-zerv-version/1.0.4", digest = "sha256:054400f48c2faa25a558d4a010d6e78b96b8f3f54a73a32559a1eb9a7d26d1c3" }
+uv = { path = ".mise/locks/pipx-zerv-version/1.0.6", digest = "sha256:4981e5beab96c8271f1a788b8b1b4d6fa701d8a66ab2175e2b6b9a7c40c92579" }
 
 [[tools.rust]]
 version = "1.101.0"

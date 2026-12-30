@@ -3,57 +3,146 @@ revision = 1
 
 [managed-content.".github/renovate.json5"]
 template = "bakelib.spaces.misc:renovate.json5"
-hash = "sha256:4e745051a62f3e13cac31e7c7597ef7d96fbaacab35aace0e6a6ab460ab9c29b"
+hash = "sha256:6fbdf1abbc49b144f84bec7b68f6edb027045f56c2dc21ca575ddaf4cf550e9c"
 editable.extends = ""
 editable.repo = "    extends: [\"config:recommended\"],\n"
 
+[managed-content.".github/settings.yml"]
+template = "bakelib.spaces.github_settings:github-settings.yml"
+hash = "sha256:4b5f72c6b7904acff7c8f967c214c1ae6c8d592eb50b32952f3b733f7915b5fc"
+editable.labels = "    - name: \"bug\"\n      color: \"d73a4a\"\n      description: \"Something isn't working\"\n    - name: \"ci-minimal\"\n      color: \"d4c5f9\"\n      description: \"skip slow test/pre-commit legs\"\n    - name: \"deploy-d\"\n      color: \"c5def5\"\n      description: \"\"\n    - name: \"deploy-n\"\n      color: \"c5def5\"\n      description: \"\"\n    - name: \"deploy-p\"\n      color: \"c5def5\"\n      description: \"\"\n    - name: \"documentation\"\n      color: \"0075ca\"\n      description: \"Improvements or additions to documentation\"\n    - name: \"duplicate\"\n      color: \"cfd3d7\"\n      description: \"This issue or pull request already exists\"\n    - name: \"enhancement\"\n      color: \"a2eeef\"\n      description: \"New feature or request\"\n    - name: \"good first issue\"\n      color: \"7057ff\"\n      description: \"Good for newcomers\"\n    - name: \"help wanted\"\n      color: \"008672\"\n      description: \"Extra attention is needed\"\n    - name: \"invalid\"\n      color: \"e4e669\"\n      description: \"This doesn't seem right\"\n    - name: \"question\"\n      color: \"d876e3\"\n      description: \"Further information is requested\"\n    - name: \"wontfix\"\n      color: \"ffffff\"\n      description: \"This will not be worked on\"\n"
+editable.rulesets = "    - name: \"main\"\n      target: branch\n      enforcement: active\n      bypass_actors: []\n      conditions:\n          ref_name:\n              include:\n                  - \"~DEFAULT_BRANCH\"\n              exclude: []\n      rules:\n          - type: deletion\n          - type: non_fast_forward\n          - type: required_status_checks\n            parameters:\n                do_not_enforce_on_create: false\n                required_status_checks:\n                    - context: semantic-pull-request\n                      integration_id: 15368\n                strict_required_status_checks_policy: true\n"
+
 [managed-content.".github/workflows/cd.yml"]
 template = "bakelib.spaces.github_actions:cd.yml"
-hash = "sha256:e21128d2f86fcf0f51cec3723820ecc8ea91c5295779ceadcdd45a51cd9bf463"
+hash = "sha256:5b9049dfc2928b41b8bd909c9b7f8cffdc7e3fc2b7b2612eb82e81622bb54b39"
 editable.deploy_with_env = "    deploy-all-env:\n        name: deploy-all-env\n        permissions:\n            contents: write # the zerv deploy lock is a git ref; deploy events on the storage branch\n            pull-requests: read # deploy links each shipped commit to its pull request for lead time\n        needs: [zerv-versioning, validate-version-input]\n        uses: ./.github/workflows/deploy-all-env.yml\n        with:\n            semver: ${{ inputs.version || fromJson(needs.zerv-versioning.outputs.versions).semver }}\n            pep440: ${{ inputs.version || fromJson(needs.zerv-versioning.outputs.versions).pep440 }}\n            docker_tag: ${{ inputs.version || fromJson(needs.zerv-versioning.outputs.versions).docker_tag }}\n            deploy_labels: '{\"deploy-d\": true, \"deploy-n\": true, \"deploy-p\": true}'\n            lock_key_owner: ${{ github.ref }}-${{ github.sha }}-${{ github.run_id }}\n            unlock_after_deploy: true\n"
 editable.deploy_without_env = "    deploy-no-env:\n        name: deploy-no-env\n        permissions:\n            contents: write # deploy events on the storage branch\n            pull-requests: read # deploy links each shipped commit to its pull request for lead time\n        needs: [zerv-versioning, validate-version-input]\n        uses: ./.github/workflows/deploy-no-env.yml\n        with:\n            semver: ${{ inputs.version || fromJson(needs.zerv-versioning.outputs.versions).semver }}\n            pep440: ${{ inputs.version || fromJson(needs.zerv-versioning.outputs.versions).pep440 }}\n            docker_tag: ${{ inputs.version || fromJson(needs.zerv-versioning.outputs.versions).docker_tag }}\n"
 editable.versioning = "    validate-version-input:\n        name: validate-version-input\n        runs-on: ubuntu-26.04\n        timeout-minutes: 5\n        steps:\n            - name: checkout\n              if: ${{ inputs.version != '' }}\n              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n\n            - name: check-version-input\n              if: ${{ inputs.version != '' }}\n              env:\n                  V: ${{ inputs.version }}\n              shell: bash\n              run: |\n                  if [[ ! \"$V\" =~ ^[0-9]+\\.[0-9]+\\.[0-9]+$ ]]; then\n                      echo \"::error::version must be X.Y.Z, got: $V\"\n                      exit 1\n                  fi\n                  if ! git ls-remote --exit-code --tags origin \"refs/tags/v$V\" >/dev/null; then\n                      echo \"::error::tag v$V does not exist on origin\"\n                      exit 1\n                  fi\n"
-editable.workflow_keys = "on:\n    push:\n        branches:\n            - main\n    workflow_dispatch:\n        inputs:\n            version:\n                description: \"Testing rollback metrics only, not a real rollback: redeploys main's current code under this release label, as X.Y.Z with tag vX.Y.Z on origin; empty deploys main as usual\"\n                type: string\n                required: false\n                default: \"\"\n\npermissions:\n    contents: read\n\nconcurrency:\n    group: cd-caller-${{ github.ref }}\n    cancel-in-progress: false\n"
+editable.workflow_keys = "on:\n    push:\n        branches:\n            - main\n    workflow_dispatch:\n        inputs:\n            version:\n                description: \"Testing rollback metrics only, not a real rollback: redeploys main's current code under this release label, as X.Y.Z with tag vX.Y.Z on origin; empty deploys main as usual\"\n                type: string\n                required: false\n                default: \"\"\n\npermissions:\n    contents: read\n\nconcurrency:\n    group: cd-caller-${{ github.ref }}\n    cancel-in-progress: false\n    queue: max # every merge's run waits its turn, so none drops its checks\n"
 
 [managed-content.".github/workflows/ci.yml"]
 template = "bakelib.spaces.github_actions:ci.yml"
-hash = "sha256:bab9b3d0d797557411a25440c75877b26c140845e496c1e89e8e4b4162dfa065"
+hash = "sha256:e1523fd9572ae575272afb848b02e75cb2eef7578cf213fbcf427dcf8d157624"
 editable.deploy_with_env = "    deploy-all-env:\n        name: deploy-all-env\n        permissions:\n            contents: write # the zerv deploy lock is a git ref; deploy events on the storage branch\n            pull-requests: read # deploy links each shipped commit to its pull request for lead time\n        needs: [zerv-versioning, check-deploy-env-labels]\n        uses: ./.github/workflows/deploy-all-env.yml\n        with:\n            semver: ${{ fromJson(needs.zerv-versioning.outputs.versions).semver }}\n            pep440: ${{ fromJson(needs.zerv-versioning.outputs.versions).pep440 }}\n            docker_tag: ${{ fromJson(needs.zerv-versioning.outputs.versions).docker_tag }}\n            deploy_labels: ${{ needs.check-deploy-env-labels.outputs.labels }}\n            lock_key_owner: ${{ github.ref }}\n            unlock_after_deploy: false\n"
 editable.deploy_without_env = "    deploy-no-env:\n        name: deploy-no-env\n        permissions:\n            contents: write # deploy events on the storage branch\n            pull-requests: read # deploy links each shipped commit to its pull request for lead time\n        needs: [zerv-versioning, check-deploy-label]\n        if: ${{ needs.check-deploy-label.outputs.has_label == 'true' }}\n        uses: ./.github/workflows/deploy-no-env.yml\n        with:\n            semver: ${{ fromJson(needs.zerv-versioning.outputs.versions).semver }}\n            pep440: ${{ fromJson(needs.zerv-versioning.outputs.versions).pep440 }}\n            docker_tag: ${{ fromJson(needs.zerv-versioning.outputs.versions).docker_tag }}\n"
 
 [managed-content.".github/workflows/deploy-report.yml"]
 template = "bakelib.spaces.github_actions:deploy-report.yml"
-hash = "sha256:f52d7884cfa0a32acae439d84a2a19a6bc87d02f24909bac5a7e8edc638abbf5"
+hash = "sha256:87c054bcb536c5c35e0b3264d06859133542850980714faff389fd050bc9cad3"
 
 [managed-content.".github/workflows/lint.yml"]
 template = "bakelib.spaces.github_actions:lint.yml"
-hash = "sha256:e4efb65955ede678302407bc2045f1440785e8976ae16c63afa04c0125e4614a"
+hash = "sha256:4555eb01d9d9f618662d7e4332c7fc68ed364550ead5eef3fdee4a2859da0a4e"
 
 [managed-content.".github/workflows/regressed-in.yml"]
 template = "bakelib.spaces.github_actions:regressed-in.yml"
-hash = "sha256:97fa98fe615ed7bb249b0c3ac6d0afa3a1af981f5583e91a69773ab5b44e7cbb"
+hash = "sha256:da4d1103745c2d6cb5e1bde368aa5ef5c737dd4c320dddec7c9493c1ffbc6015"
 
 [managed-content.".github/workflows/security.yml"]
 template = "bakelib.spaces.github_actions:security.yml"
-hash = "sha256:2fe392a7d1e5e5b567f7f89472e8a72da0a0e9d0c8640336be11160d5707500f"
-editable.jobs = "    cargo-audit:\n        name: cargo-audit\n        runs-on: ubuntu-26.04\n        timeout-minutes: 30\n        steps:\n            - name: checkout-repository\n              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n\n            - name: setup-mise\n              uses: jdx/mise-action@a5ec3d509d64a7ab52a24d42140b1d69468bb72d # v5.7.1\n\n            - name: run-cargo-audit\n              shell: bash\n              run: cargo audit\n"
+hash = "sha256:f0191fbe00780581051fe276838e68fbc8ad1dd6e6f601b24d3184d75a2b5f33"
+editable.jobs = "    cargo-audit:\n        name: cargo-audit\n        runs-on: ubuntu-26.04\n        timeout-minutes: 30\n        steps:\n            - name: checkout-repository\n              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n              with:\n                  persist-credentials: false\n\n            - name: setup-mise\n              uses: jdx/mise-action@52c224d3fd1306f28093070a2459b5ad26d3fcf7 # v5.8.0\n\n            - name: run-cargo-audit\n              shell: bash\n              run: cargo audit\n"
 
 [managed-content.".github/workflows/semantic-pull-request.yml"]
 template = "bakelib.spaces.github_actions:semantic-pull-request.yml"
-hash = "sha256:33e903e4609bfc0e84bc5fbf610c0c655e434a7b68c1c66a08c8541dc8d8ed19"
+hash = "sha256:9377b70f41d3f50a82aff94246f213aa475e82233180c08469f42c356b08737b"
 
 [managed-content.".github/workflows/test.yml"]
 template = "bakelib.spaces.github_actions:test.yml"
-hash = "sha256:e6b9e28021eedede79ff0072108eeb8225bba58e52d4f86b7d8e357e50ac6bbf"
+hash = "sha256:808ae2a6e2ea7c4efc40028022cdfa37dd25aa9d434c73417a1a1e367e2d4f84"
 
 [managed-content.".gitignore"]
 template = "bakelib.spaces.base:gitignore"
 hash = "sha256:5c7db85574fd99d776437178ca82b91412670763f06ae43651a60be359d07c38"
 editable.repo = "coverage/\n*.profraw\n"
 
+[managed-content.".pre-commit-config.yaml"]
+template = "bakelib.spaces.git_hooks:pre-commit-config.yaml"
+hash = "sha256:704b7f4767a3e7b3a0f4d8357788ff49437e557d9a6fb250c47f15c39ad011d0"
+
 [managed-content.".releaserc.mjs"]
 template = "bakelib.spaces.github_actions:releaserc.mjs"
 hash = "sha256:9a4643861d23438d8a496bb800a588ff58a277cd3f39a8d4af34febf978f8607"
+
+[managed-content.".tracker/active/.gitkeep"]
+template = "bakelib.factories:gitkeep"
+hash = "sha256:7f3c74ca250ec46efbe027be47329fbe020db13957b4553ae29e7ef090598b46"
+
+[managed-content.".tracker/archive/.gitkeep"]
+template = "bakelib.factories:gitkeep"
+hash = "sha256:7f3c74ca250ec46efbe027be47329fbe020db13957b4553ae29e7ef090598b46"
+
+[managed-content.".tracker/backlog/.gitkeep"]
+template = "bakelib.factories:gitkeep"
+hash = "sha256:7f3c74ca250ec46efbe027be47329fbe020db13957b4553ae29e7ef090598b46"
+
+[managed-content.".tracker/state/retro/.gitkeep"]
+template = "bakelib.factories:gitkeep"
+hash = "sha256:7f3c74ca250ec46efbe027be47329fbe020db13957b4553ae29e7ef090598b46"
+
+[managed-content."AGENTS.md"]
+template = "bakelib.factories:agents.md"
+hash = "sha256:9793c1964400d1e8593da368609b82473523fa03410e7169cfbb279c66f4b4ed"
+editable.intro = "example-zerv-flow is a working example of zerv-flow: pull request labels borrow a deploy environment, and a lock per environment makes contention fail. Its deploys ship nothing: `bake deploy` prints what it would ship and records a deploy event, and `bake check-deploy` runs the small Rust app on the same machine.\n"
+editable.pointers = "- Read \"How it works\" and \"Deployment Assumptions for This Repo\" in `README.md` before changing a deploy label, an environment, a lock or a version format.\n- Read `.claude/skills/zerv-e2e/SKILL.md` before testing a zerv change through this repo's workflows.\n"
+editable.rules = "- Change a managed workflow through `bakefile.py` or the file's editable blocks, then run `bake mc sync`.\n- Add every label and ruleset the repo keeps to `.github/settings.yml`: the Settings app deletes from GitHub the ones that file leaves out.\n"
+
+[managed-content."CODING_STANDARDS.md"]
+template = "bakelib.factories:coding-standards.md"
+hash = "sha256:5b07c0761cd3c5e7d68f1a13578a1077ebfabbff7ba88e5cf61acadbb4c53916"
+editable.body = "- Keep every deploy step idempotent: when a pull request's lease on an environment ends, deploying `main` again must put that environment back.\n"
+
+[managed-content."CONTRIBUTING.md"]
+template = "bakelib.factories:contributing.md"
+hash = "sha256:9f0947fe62567542a98f1533c6d96af953fa15a3a54396724782cbb9bdd746f4"
+editable.repo = "- `README.md` explains the lease, the lock, the deploy labels and the version each branch gets.\n- The `ci-minimal` label on a pull request skips its `test` and `lint` jobs, for a run that only tries the deploy flow.\n- Commit titles follow [Conventional Commits](https://www.conventionalcommits.org/). Every type releases a patch, `feat` included: put `[MINOR]` or `[MAJOR]` in the title for a bigger release.\n"
+
+[managed-content."GLOSSARY-MAP.md"]
+template = "bakelib.factories:glossary-map.md"
+hash = "sha256:29d46fa7470704a601bf832c9ea003ddf15158f143904c40a43227ad28b58471"
+editable.repo = "- `GLOSSARY.md` (not written yet): this repo's own terms\n"
+
+[managed-content."docs/adr/.gitkeep"]
+template = "bakelib.factories:gitkeep"
+hash = "sha256:7f3c74ca250ec46efbe027be47329fbe020db13957b4553ae29e7ef090598b46"
+
+[managed-content."docs/agents/debrief.md"]
+template = "bakelib.factories:debrief.md"
+hash = "sha256:5ab825c24e5e3394350f86faec9d2135186cbf96a88068f881be7b2a7eb8c87c"
+
+[managed-content."docs/agents/domain.md"]
+template = "bakelib.factories:domain.md"
+hash = "sha256:1744129badaab7f2373e7c33fa7da2689dfbad57b74c27dbe4e545e96908b3f2"
+
+[managed-content."docs/agents/issue-tracker.md"]
+template = "bakelib.factories.tracker:local-markdown-issue-tracker.md"
+hash = "sha256:df5adc66e4ea7d19ed49d4ff8e506f09fdf1d2450f20b97035c14b22b25649f6"
+
+[managed-content."docs/agents/pstack/LICENSE.md"]
+template = "bakelib.factories:pstack-license.md"
+hash = "sha256:66286273b197099858f560104bb365e0c6e1ce989115f8a01832feace035b70e"
+
+[managed-content."docs/agents/pstack/comment-sicko.md"]
+template = "bakelib.factories:comment-sicko.md"
+hash = "sha256:f39849de0a2f20c482e56c17f46ee17ba94bd831ce42da214a2bbfe524cb1edb"
+
+[managed-content."docs/agents/pstack/unslop.md"]
+template = "bakelib.factories:unslop.md"
+hash = "sha256:1d7cb7ab244a1f73bd4d8a1478e85658d87ae7d6ea8bb2517994c17711684b1f"
+
+[managed-content."docs/agents/steering.md"]
+template = "bakelib.factories:steering.md"
+hash = "sha256:6e7296cd84971f91c149e47ffa4d01c65c1670fe5e85bf4708cc80e084c18d6b"
+editable.repo = "| File                               | Load    | Read by            | Edit when                  |\n| ---------------------------------- | ------- | ------------------ | -------------------------- |\n| `README.md`                        | pointed | Explore            | Navigation, Stale steering |\n| `.claude/skills/zerv-e2e/SKILL.md` | skill   | Explore, Implement | Navigation, Stale steering |\n"
+
+[managed-content."docs/agents/triage-labels.md"]
+template = "bakelib.factories.tracker:local-markdown-triage-labels.md"
+hash = "sha256:f3f19cb3adcfd8c31c24b0372b4ce9d5da92cee289b7ed8b9164000c02fcd554"
+
+[managed-content."docs/reference/.gitkeep"]
+template = "bakelib.factories:gitkeep"
+hash = "sha256:7f3c74ca250ec46efbe027be47329fbe020db13957b4553ae29e7ef090598b46"
 
 [managed-content."oxfmt.config.ts"]
 template = "bakelib.spaces.base:oxfmt-config.ts"
