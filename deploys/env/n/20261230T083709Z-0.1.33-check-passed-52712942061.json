@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "repo": "wislertt/example-zerv-flow",
+  "unit": "env",
+  "env": "n",
+  "version": "0.1.33",
+  "sha": "e957844561ac66009064fd3b13d05a4212cec986",
+  "ref": "refs/heads/main",
+  "event_name": "push",
+  "from_pull_request": false,
+  "kind": "check-passed",
+  "time": "2026-12-30T08:37:09Z",
+  "run_id": "52712942061",
+  "run_attempt": "1",
+  "run_url": "https://github.com/wislertt/example-zerv-flow/actions/runs/52712942061",
+  "production": false,
+  "range_start": null,
+  "fixes": [],
+  "changes": [],
+  "lead_time_source": "none",
+  "source": "github-actions",
+  "dirty": false,
+  "checks": [
+    "dummy-health-check"
+  ],
+  "failed_checks": []
+}
