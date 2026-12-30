@@ -20,9 +20,12 @@ from urllib.request import urlopen
 from bake import Step, Steps, command, console
 from bakelib import (
     BaseEnv,
+    BaseFactory,
     BaseVersionedDeployableSpace,
     CiStep,
     EnvBakebook,
+    LocalMarkdownTrackerFactory,
+    PreCommitSpace,
     RenovateSpace,
     RootDeployEventsSpace,
     RustSpace,
@@ -31,7 +34,8 @@ from bakelib import (
     TestSteps,
     TokenPermission,
     UnitDeployEventsSpace,
-    ZervFlowGitHubActionsSpace,
+    ZervFlowFactory,
+    ZervFlowGitHubSettingsSpace,
     get_bakebook,
 )
 from bakelib.managed_content import ManagedFile
@@ -150,14 +154,29 @@ class DeployEnv(BaseEnv):
     ENV_PRIORITY_ORDER = DEPLOY_ENVS
 
 
+ISSUE_TRACKER_INTRO = """\
+# Issue tracker: agent-home
+
+New specs and tickets go in agent-home, the maintainer's private repo, at `memory/2-mid/01-action-support/repos/example-zerv-flow/<job>/`. Read that repo's `docs/agents/issue-tracker.md` before writing one, and follow it instead of the conventions below.
+
+`.tracker/` holds only debriefs, retro state and watches. A debrief for a spec in agent-home is named as for a task with no spec folder.
+
+A contributor needs no ticket.
+"""  # noqa: E501
+
+
 class MyBakebook(
     RootDeployEventsSpace,
     UnitDeployEventsSpace,
     BaseVersionedDeployableSpace,
-    ZervFlowGitHubActionsSpace,
+    ZervFlowFactory,
+    ZervFlowGitHubSettingsSpace,
     SecurityGitHubActionsSpace,
     RenovateSpace,
     RustSpace,
+    PreCommitSpace,
+    LocalMarkdownTrackerFactory,
+    BaseFactory,
     EnvBakebook[DeployEnv],
 ):
     bake_manage_content = True
@@ -187,6 +206,24 @@ class MyBakebook(
         # It would copy fnox.local.toml, a secret store, into every new worktree
         files[".worktreeinclude"] = files[".worktreeinclude"].detach()
         return files
+
+    def _get_issue_tracker_intro(self) -> str:
+        return ISSUE_TRACKER_INTRO
+
+    def _get_agents_skills(self) -> dict[str, str]:
+        line = (
+            "- **Issue tracker**: new specs and tickets go in agent-home, "
+            "the maintainer's private repo. "
+            "Read `docs/agents/issue-tracker.md` before reading or writing a spec or ticket."
+        )
+        return {**super()._get_agents_skills(), "issue-tracker": line}
+
+    def _get_contributing_tickets(self) -> str | None:
+        return (
+            "A contribution needs no ticket. The maintainer's specs and tickets are in a private "
+            "repo. "
+            "Read `docs/agents/issue-tracker.md` before reading or writing one."
+        )
 
     def _get_action_pin_sources(self) -> list[Path]:
         return [*super()._get_action_pin_sources(), Path("bakefile.py")]
